@@ -99,8 +99,15 @@ export default function DietPlanModal({
     setSaving(true)
     setError('')
 
+    const activeGymId = gym?.id || gym?.gym_id
+    if (!activeGymId) {
+      setError('Gym account not identified. Please refresh and try again.')
+      setSaving(false)
+      return
+    }
+
     const payload = {
-      gym_id: gym.id,
+      gym_id: activeGymId,
       member_id: memberId || null,
       title: title.trim(),
       calories_target: Number(calories),

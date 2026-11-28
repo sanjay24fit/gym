@@ -2,32 +2,41 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Modal from './Modal'
 
-export default function GymAttendanceQRModal({ isOpen, onClose, gym }) {
+export default function GymAttendanceQRModal({ isOpen = true, onClose, gym }) {
   const [qrDataUrl, setQrDataUrl] = useState('')
 
   const gymName = gym?.gym_name || 'Fitness Club'
   const connectCode = gym?.connection_code || gym?.connect_code || '100000'
-  const qrPayload = JSON.stringify({
-    type: 'gym_checkin',
-    gym_id: gym?.id,
-    gym_name: gymName,
-    code: connectCode,
-    ts: Date.now(),
-  })
+  const gymId = gym?.id || ''
 
   useEffect(() => {
-    if (!isOpen || !gym?.id) return
-    QRCode.toDataURL(qrPayload, {
-      width: 400,
+    if (!isOpen) return
+    let active = true
+
+    const payload = JSON.stringify({
+      type: 'gym_checkin',
+      gym_id: gymId,
+      gym_name: gymName,
+      code: connectCode,
+    })
+
+    QRCode.toDataURL(payload, {
+      width: 360,
       margin: 2,
       color: {
         dark: '#111827',
         light: '#FFFFFF',
       },
     })
-      .then((url) => setQrDataUrl(url))
+      .then((url) => {
+        if (active) setQrDataUrl(url)
+      })
       .catch((err) => console.error('QR generation error:', err))
-  }, [isOpen, gym?.id, qrPayload])
+
+    return () => {
+      active = false
+    }
+  }, [isOpen, gymId, gymName, connectCode])
 
   if (!isOpen) return null
 

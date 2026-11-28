@@ -4,6 +4,7 @@ export default function MemberDietTab({
   member,
   gym,
   dietData = null,
+  onBack = null,
 }) {
   const todayDateStr = new Date().toISOString().split('T')[0]
   const waterStorageKey = `gym_water_${member?.id || 'demo'}_${todayDateStr}`
@@ -64,6 +65,29 @@ export default function MemberDietTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          style={{
+            alignSelf: 'flex-start',
+            padding: '6px 14px',
+            borderRadius: '10px',
+            background: 'var(--card)',
+            border: '1px solid var(--border)',
+            color: 'var(--text)',
+            cursor: 'pointer',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          ← Back to Home
+        </button>
+      )}
+
       {/* Header Banner */}
       <div
         className="card"

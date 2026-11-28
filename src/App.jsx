@@ -882,6 +882,7 @@ export default function App() {
               setTab('members')
             }}
             onAction={handleDashboardAction}
+            onReloadMembers={loadMembers}
             onPreviewMemberPass={(m) => setMemberPreview({ member: m, gym })}
           />
         )}

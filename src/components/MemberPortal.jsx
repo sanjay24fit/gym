@@ -278,6 +278,7 @@ export default function MemberPortal({
             member={member}
             gym={gym}
             dietData={diet}
+            onBack={() => setActiveTab('home')}
           />
         )}
 

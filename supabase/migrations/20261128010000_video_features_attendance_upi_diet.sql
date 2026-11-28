@@ -198,10 +198,13 @@ CREATE POLICY "member_payment_proofs_update_owner" ON public.member_payment_proo
 -- ----------------------------------------------------------------------------
 -- 6. RPC: member_qr_check_in
 -- Member scans gym attendance QR or enters connect code to check in.
+-- Supports both authenticated Supabase users and phone-session members.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.member_qr_check_in(
   p_gym_id uuid DEFAULT NULL,
-  p_gym_code text DEFAULT NULL
+  p_gym_code text DEFAULT NULL,
+  p_member_id uuid DEFAULT NULL,
+  p_member_phone text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -217,10 +220,6 @@ DECLARE
   v_today date := current_date;
   v_now timestamptz := now();
 BEGIN
-  IF uid IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Authentication required to check in.');
-  END IF;
-
   -- 1. Resolve Target Gym ID
   IF p_gym_id IS NOT NULL THEN
     SELECT id, gym_name INTO target_gym_id, target_gym_name
@@ -236,13 +235,30 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Invalid Gym QR code or connection code.');
   END IF;
 
-  -- 2. Find enrolled member profile for this user at this gym
-  SELECT id, name, gym_id, user_id, end_date, plan INTO mem_rec
-  FROM public.members
-  WHERE (user_id = uid OR lower(trim(email)) = lower(trim((SELECT email FROM auth.users WHERE id = uid))))
-    AND gym_id = target_gym_id
-  ORDER BY created_at DESC
-  LIMIT 1;
+  -- 2. Find enrolled member profile
+  IF uid IS NOT NULL THEN
+    SELECT id, name, gym_id, user_id, end_date, plan INTO mem_rec
+    FROM public.members
+    WHERE (user_id = uid OR lower(trim(email)) = lower(trim((SELECT email FROM auth.users WHERE id = uid))))
+      AND gym_id = target_gym_id
+    ORDER BY created_at DESC
+    LIMIT 1;
+  END IF;
+
+  IF mem_rec.id IS NULL AND p_member_id IS NOT NULL THEN
+    SELECT id, name, gym_id, user_id, end_date, plan INTO mem_rec
+    FROM public.members
+    WHERE id = p_member_id AND gym_id = target_gym_id;
+  END IF;
+
+  IF mem_rec.id IS NULL AND p_member_phone IS NOT NULL THEN
+    SELECT id, name, gym_id, user_id, end_date, plan INTO mem_rec
+    FROM public.members
+    WHERE gym_id = target_gym_id
+      AND (phone = trim(p_member_phone) OR phone = right(trim(p_member_phone), 10))
+    ORDER BY created_at DESC
+    LIMIT 1;
+  END IF;
 
   IF mem_rec.id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'You are not registered as a member of this gym.');
@@ -370,7 +386,9 @@ CREATE OR REPLACE FUNCTION public.submit_member_payment_proof(
   p_amount numeric DEFAULT 0,
   p_transaction_ref text DEFAULT '',
   p_screenshot_url text DEFAULT '',
-  p_notes text DEFAULT ''
+  p_notes text DEFAULT '',
+  p_member_id uuid DEFAULT NULL,
+  p_member_phone text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -382,15 +400,28 @@ DECLARE
   mem_rec record;
   proof_id uuid;
 BEGIN
-  IF uid IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Authentication required.');
+  IF uid IS NOT NULL THEN
+    SELECT id, name, gym_id FROM public.members
+    WHERE (user_id = uid OR lower(trim(email)) = lower(trim((SELECT email FROM auth.users WHERE id = uid))))
+      AND gym_id = p_gym_id
+    LIMIT 1
+    INTO mem_rec;
   END IF;
 
-  SELECT id, name, gym_id FROM public.members
-  WHERE (user_id = uid OR lower(trim(email)) = lower(trim((SELECT email FROM auth.users WHERE id = uid))))
-    AND gym_id = p_gym_id
-  LIMIT 1
-  INTO mem_rec;
+  IF mem_rec.id IS NULL AND p_member_id IS NOT NULL THEN
+    SELECT id, name, gym_id FROM public.members
+    WHERE id = p_member_id AND gym_id = p_gym_id
+    LIMIT 1
+    INTO mem_rec;
+  END IF;
+
+  IF mem_rec.id IS NULL AND p_member_phone IS NOT NULL THEN
+    SELECT id, name, gym_id FROM public.members
+    WHERE gym_id = p_gym_id
+      AND (phone = trim(p_member_phone) OR phone = right(trim(p_member_phone), 10))
+    LIMIT 1
+    INTO mem_rec;
+  END IF;
 
   IF mem_rec.id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'Member record not found for this gym.');

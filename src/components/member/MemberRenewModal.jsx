@@ -99,6 +99,8 @@ export default function MemberRenewModal({
         p_transaction_ref: transactionRef.trim(),
         p_screenshot_url: screenshotBase64,
         p_notes: `Member initiated renewal via UPI QR for ${activePlan.label}`,
+        p_member_id: member?.id || null,
+        p_member_phone: member?.phone || null,
       })
 
       if (rpcErr) {

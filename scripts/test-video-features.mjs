@@ -40,6 +40,8 @@ assert.ok(mig2Content.includes('member_qr_check_in'), 'Migration 2 must define m
 assert.ok(mig2Content.includes('get_today_gym_attendance'), 'Migration 2 must define get_today_gym_attendance RPC')
 assert.ok(mig2Content.includes('submit_member_payment_proof'), 'Migration 2 must define submit_member_payment_proof RPC')
 assert.ok(mig2Content.includes('approve_member_payment_proof'), 'Migration 2 must define approve_member_payment_proof RPC')
+assert.ok(mig2Content.includes('p_member_id'), 'Migration 2 must support p_member_id for phone sessions')
+assert.ok(mig2Content.includes('p_member_phone'), 'Migration 2 must support p_member_phone for phone sessions')
 console.log('✅ SQL Migrations & RPC signatures verified successfully.')
 
 // 2. Verify all new JSX components exist and are non-empty

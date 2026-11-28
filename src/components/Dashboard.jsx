@@ -44,6 +44,7 @@ export default function Dashboard({
   onPreviewMemberPass,
   isSubscribed = true,
   onOpenSubscription,
+  onReloadMembers = null,
 }) {
   const [showNotificationPopup, setShowNotificationPopup] = useState(false)
   const [showExpiryWhatsAppModal, setShowExpiryWhatsAppModal] = useState(false)
@@ -1126,26 +1127,30 @@ export default function Dashboard({
       )}
 
       {/* Smart Attendance QR Poster Modal */}
-      <GymAttendanceQRModal
-        isOpen={showAttendanceQRModal}
-        onClose={() => setShowAttendanceQRModal(false)}
-        gym={gym || { gym_name: gymName }}
-      />
+      {showAttendanceQRModal && (
+        <GymAttendanceQRModal
+          isOpen={true}
+          onClose={() => setShowAttendanceQRModal(false)}
+          gym={gym || { id: gym?.id, gym_name: gymName }}
+        />
+      )}
 
       {/* Pending Payments Modal with Direct Call/WhatsApp/Settle Actions */}
       {showPendingPaymentsModal && (
         <PendingPaymentsModal
           members={members}
-          gym={gym || { gym_name: gymName }}
+          gym={gym || { id: gym?.id, gym_name: gymName }}
           onClose={() => setShowPendingPaymentsModal(false)}
-          onMemberUpdated={onGymUpdated}
+          onMemberUpdated={() => {
+            if (onReloadMembers) onReloadMembers()
+          }}
         />
       )}
 
       {/* Diet & Nutrition Manager Modal */}
       {showDietModal && (
         <DietPlanModal
-          gym={gym || { id: gym?.id }}
+          gym={gym || { id: gym?.id, gym_name: gymName }}
           members={members}
           onClose={() => setShowDietModal(false)}
         />
