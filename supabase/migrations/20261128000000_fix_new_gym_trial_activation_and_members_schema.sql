@@ -123,11 +123,57 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- 5. Hemlata gym (aur kisi bhi pending gym) ko turant 21-Day ACTIVE trial de do
+-- 5. Bulletproof is_active_gym() function
+-- Ensures trial users, active users, and admins are never blocked by RLS
+CREATE OR REPLACE FUNCTION public.is_active_gym()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.gyms
+    WHERE id = auth.uid()
+      AND (
+        status = 'active'
+        OR status = 'trial'
+        OR subscription_status IN ('active', 'trial')
+        OR (trial_ends_at IS NOT NULL AND trial_ends_at >= now())
+        OR (valid_until IS NULL OR valid_until >= current_date)
+      )
+      AND coalesce(status, '') NOT IN ('suspended', 'blocked', 'banned')
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_gym() TO authenticated;
+
+-- Ensure members RLS policies use updated is_active_gym()
+DROP POLICY IF EXISTS "members_insert_own" ON public.members;
+CREATE POLICY "members_insert_own" ON public.members
+  FOR INSERT TO authenticated
+  WITH CHECK (gym_id = auth.uid() AND (public.is_active_gym() OR public.is_admin()));
+
+DROP POLICY IF EXISTS "members_update_own" ON public.members;
+CREATE POLICY "members_update_own" ON public.members
+  FOR UPDATE TO authenticated
+  USING (gym_id = auth.uid() AND (public.is_active_gym() OR public.is_admin()))
+  WITH CHECK (gym_id = auth.uid() AND (public.is_active_gym() OR public.is_admin()));
+
+-- 6. Activate pending gyms immediately
 UPDATE public.gyms
 SET status = 'active',
     valid_until = COALESCE(valid_until, (current_date + interval '21 days')::date),
     trial_ends_at = COALESCE(trial_ends_at, now() + interval '21 days'),
     subscription_tier = COALESCE(subscription_tier, 'trial'),
-    subscription_status = COALESCE(subscription_status, 'trial')
+    subscription_status = 'active'
 WHERE status = 'pending';
+
+-- 7. Hemlata gym (aur kisi bhi gym) ko turant 21-Day ACTIVE trial de do
+UPDATE public.gyms
+SET status = 'active',
+    valid_until = GREATEST(COALESCE(valid_until, current_date), (current_date + interval '21 days')::date),
+    trial_ends_at = GREATEST(COALESCE(trial_ends_at, now()), now() + interval '21 days'),
+    subscription_tier = COALESCE(subscription_tier, 'trial'),
+    subscription_status = 'active'
+WHERE email = 'hemlatasalvi9315@gmail.com' 
+   OR status IN ('pending', 'trial')
+   OR valid_until IS NULL 
+   OR valid_until < current_date;

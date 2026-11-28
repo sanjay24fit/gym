@@ -8,6 +8,7 @@ import MemberWorkoutTab from './member/MemberWorkoutTab'
 import MemberPaymentsTab from './member/MemberPaymentsTab'
 import MemberProfileTab from './member/MemberProfileTab'
 import MemberExploreGyms from './member/MemberExploreGyms'
+import MemberDietTab from './member/MemberDietTab'
 import MemberReviewModal from './MemberReviewModal'
 import { getStoredMemberReview } from '../lib/reviews'
 import { fetchEliteMemberData } from '../lib/eliteMember'
@@ -269,6 +270,14 @@ export default function MemberPortal({
             member={member}
             workouts={workouts}
             diet={diet}
+          />
+        )}
+
+        {activeTab === 'diet' && (
+          <MemberDietTab
+            member={member}
+            gym={gym}
+            dietData={diet}
           />
         )}
 

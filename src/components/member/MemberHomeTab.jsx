@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import GymLogo from '../GymLogo'
 import MemberQRCode from '../MemberQRCode'
+import MemberWorkoutTimer from './MemberWorkoutTimer'
+import MemberScanModal from './MemberScanModal'
+import MemberRenewModal from './MemberRenewModal'
 import { formatDate, formatMoney, dueAmount, daysLeft } from '../../lib/utils'
 
 export default function MemberHomeTab({
@@ -12,8 +15,18 @@ export default function MemberHomeTab({
   onOpenReview,
   memberReview,
   onWhatsAppContact,
+  onRefresh,
 }) {
   const [showNotifDrawer, setShowNotifDrawer] = useState(false)
+  const [showScanModal, setShowScanModal] = useState(false)
+  const [showRenewModal, setShowRenewModal] = useState(false)
+  const [workoutActive, setWorkoutActive] = useState(() => {
+    try {
+      return !!localStorage.getItem(`gym_workout_timer_${member?.id || 'active'}`)
+    } catch (e) {
+      return false
+    }
+  })
 
   // Status calculation
   const daysRemaining = daysLeft(member.end_date)
@@ -92,6 +105,107 @@ export default function MemberHomeTab({
         </button>
       </div>
 
+      {/* ==============================================================
+          VIDEO FEATURE 1: LIVE WORKOUT TIMER (WHEN CHECKED-IN)
+      ============================================================== */}
+      {workoutActive && (
+        <MemberWorkoutTimer
+          memberId={member.id}
+          gymId={gym?.id}
+          onFinishWorkout={() => {
+            setWorkoutActive(false)
+            if (onRefresh) onRefresh()
+          }}
+        />
+      )}
+
+      {/* ==============================================================
+          VIDEO FEATURE 2: GLOWING "SCAN TO CHECK-IN" HERO BUTTON
+      ============================================================== */}
+      {!workoutActive && (
+        <div
+          className="card"
+          style={{
+            borderRadius: '22px',
+            padding: '20px 22px',
+            background: 'linear-gradient(135deg, rgba(255, 98, 0, 0.12) 0%, rgba(255, 60, 0, 0.04) 100%)',
+            border: '1.5px solid rgba(255, 98, 0, 0.35)',
+            boxShadow: '0 10px 28px rgba(255, 98, 0, 0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <button
+              type="button"
+              onClick={() => setShowScanModal(true)}
+              style={{
+                width: '60px',
+                height: '60px',
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #ff6200 0%, #e63900 100%)',
+                color: '#FFFFFF',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 0 24px rgba(255, 98, 0, 0.6)',
+                flexShrink: 0,
+              }}
+              title="Click to Scan Gym QR Code"
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+            </button>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <b style={{ fontSize: '16px', color: 'var(--text)' }}>
+                  SCAN TO CHECK-IN
+                </b>
+                <span
+                  style={{
+                    background: '#10b981',
+                    color: '#FFFFFF',
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  LIVE
+                </span>
+              </div>
+              <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'block', marginTop: '3px' }}>
+                Gym reception QR scan karein ya 6-digit code daalkar live workout shuru karein.
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setShowScanModal(true)}
+            style={{
+              padding: '9px 18px',
+              borderRadius: '12px',
+              fontWeight: 800,
+              fontSize: '13px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Check-in Now →
+          </button>
+        </div>
+      )}
+
       {/* 2-Day Expiry Urgent In-App Notice */}
       {daysRemaining <= 2 && daysRemaining >= 0 && (
         <div
@@ -127,14 +241,33 @@ export default function MemberHomeTab({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn sm btn-whatsapp"
-            onClick={() => onWhatsAppContact()}
-            style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <span>Renew on WhatsApp</span>
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setShowRenewModal(true)}
+              style={{
+                background: 'linear-gradient(135deg, #ff6200 0%, #ea580c 100%)',
+                color: '#FFFFFF',
+                border: 'none',
+                fontWeight: 700,
+                borderRadius: '8px',
+                padding: '6px 14px',
+                fontSize: '12px',
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ Renew Online (UPI QR)
+            </button>
+            <button
+              type="button"
+              className="btn sm btn-whatsapp"
+              onClick={() => onWhatsAppContact && onWhatsAppContact()}
+              style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>WhatsApp</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -575,6 +708,90 @@ export default function MemberHomeTab({
         </div>
       )}
 
+      {/* 🥗 Quick Access to Diet Chart */}
+      <div
+        className="card"
+        style={{
+          borderRadius: '16px',
+          padding: '16px 20px',
+          background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.03) 100%)',
+          border: '1px solid rgba(16, 185, 129, 0.3)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+          cursor: 'pointer',
+        }}
+        onClick={() => onNavigateTab && onNavigateTab('diet')}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '12px',
+              background: '#10b981',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '20px',
+            }}
+          >
+            🥗
+          </div>
+          <div>
+            <b style={{ fontSize: '14px' }}>My Assigned Nutrition & Diet Chart</b>
+            <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'block', marginTop: '2px' }}>
+              View meal timings, daily protein targets, and water tracker.
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn sm"
+          style={{
+            background: 'rgba(16, 185, 129, 0.2)',
+            border: '1px solid rgba(16, 185, 129, 0.4)',
+            color: '#10b981',
+            fontWeight: 700,
+            borderRadius: '10px',
+            padding: '6px 14px',
+            fontSize: '12px',
+          }}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (onNavigateTab) onNavigateTab('diet')
+          }}
+        >
+          View Meals →
+        </button>
+      </div>
+
+      {/* Gym Rules & Member Guidelines Card */}
+      <div
+        className="card"
+        style={{
+          borderRadius: '16px',
+          padding: '16px 20px',
+          background: 'var(--card)',
+          border: '1px solid var(--border)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+          <span style={{ fontSize: '16px' }}>📜</span>
+          <b style={{ fontSize: '14px' }}>{gym?.gym_name || 'Gym'} Rules & Guidelines</b>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: 'var(--muted)' }}>
+          <div>👟 Clean workout shoes are compulsory inside the gym area.</div>
+          <div>🏋️ Always re-rack weights and dumbbells after finishing sets.</div>
+          <div>🧼 Wipe down gym machines and benches after heavy workouts.</div>
+          <div>⏰ Scan your QR check-in pass at the counter upon entry.</div>
+        </div>
+      </div>
+
       {/* ==============================================================
           F. NOTIFICATION DRAWER / MODAL
       ============================================================== */}
@@ -614,6 +831,33 @@ export default function MemberHomeTab({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Check-in QR & Manual Code Modal */}
+      {showScanModal && (
+        <MemberScanModal
+          gym={gym}
+          member={member}
+          onClose={() => setShowScanModal(false)}
+          onSuccess={() => {
+            setWorkoutActive(true)
+            setShowScanModal(false)
+            if (onRefresh) onRefresh()
+          }}
+        />
+      )}
+
+      {/* Member Online UPI Renewal Modal */}
+      {showRenewModal && (
+        <MemberRenewModal
+          member={member}
+          gym={gym}
+          onClose={() => setShowRenewModal(false)}
+          onRenewalSubmitted={() => {
+            setShowRenewModal(false)
+            if (onRefresh) onRefresh()
+          }}
+        />
       )}
     </div>
   )
