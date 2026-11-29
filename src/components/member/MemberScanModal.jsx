@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { pushModalTrap } from '../../lib/historyTrap'
 
 export default function MemberScanModal({
   gym,
@@ -7,8 +8,6 @@ export default function MemberScanModal({
   onClose,
   onSuccess,
 }) {
-  const [activeTab, setActiveTab] = useState('camera') // 'camera' | 'code'
-  const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
@@ -24,8 +23,7 @@ export default function MemberScanModal({
     setError('')
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setError('Camera access is not supported on this browser. Please use the 6-Digit Manual Code.')
-        setActiveTab('code')
+        setError('Camera access is not supported on this browser.')
         return
       }
 
@@ -42,8 +40,7 @@ export default function MemberScanModal({
       }
     } catch (err) {
       console.warn('Camera start error:', err)
-      setError('Camera access denied or unavailable. Please use the 6-Digit Code tab.')
-      setActiveTab('code')
+      setError('Camera permission denied or camera not available. Please allow camera access in browser settings.')
     }
   }
 
@@ -62,13 +59,13 @@ export default function MemberScanModal({
   }
 
   useEffect(() => {
-    if (activeTab === 'camera') {
-      startCamera()
-    } else {
+    startCamera()
+    const unregisterTrap = onClose ? pushModalTrap(onClose, 'member_scan') : null
+    return () => {
       stopCamera()
+      if (unregisterTrap) unregisterTrap()
     }
-    return () => stopCamera()
-  }, [activeTab])
+  }, [onClose])
 
   // BarcodeDetector loop throttled to 300ms (prevents 60fps CPU lag/overheat)
   const startScanning = async () => {
@@ -245,61 +242,6 @@ export default function MemberScanModal({
           </button>
         </div>
 
-        {/* Tab Switcher */}
-        <div
-          style={{
-            display: 'flex',
-            padding: '12px 20px 0',
-            gap: '8px',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('camera')}
-            style={{
-              flex: 1,
-              padding: '10px',
-              borderRadius: '12px',
-              border: 'none',
-              fontWeight: 700,
-              fontSize: '13px',
-              cursor: 'pointer',
-              background: activeTab === 'camera' ? 'var(--primary, #ff6200)' : 'rgba(255,255,255,0.06)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span>Scan QR Code</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('code')}
-            style={{
-              flex: 1,
-              padding: '10px',
-              borderRadius: '12px',
-              border: 'none',
-              fontWeight: 700,
-              fontSize: '13px',
-              cursor: 'pointer',
-              background: activeTab === 'code' ? 'var(--primary, #ff6200)' : 'rgba(255,255,255,0.06)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>6-Digit Code</span>
-          </button>
-        </div>
-
         {/* Content Body */}
         <div style={{ padding: '20px' }}>
           {success ? (
@@ -327,7 +269,7 @@ export default function MemberScanModal({
                 Aapki attendance lag chuki hai. Have a great workout session!
               </p>
             </div>
-          ) : activeTab === 'camera' ? (
+          ) : (
             <div>
               {/* Camera Viewfinder */}
               <div
@@ -376,8 +318,8 @@ export default function MemberScanModal({
               </div>
 
               <div style={{ textAlign: 'center', marginTop: '14px' }}>
-                <span style={{ fontSize: '12px', opacity: 0.7 }}>
-                  Gym ke desk ya counter par lage QR Code par camera point karein.
+                <span style={{ fontSize: '13px', opacity: 0.85, fontWeight: 500 }}>
+                  Point your camera at the <b>Reception Attendance QR Poster</b> to check in.
                 </span>
               </div>
 
@@ -385,7 +327,7 @@ export default function MemberScanModal({
               <div style={{ marginTop: '14px', textAlign: 'center' }}>
                 <button
                   type="button"
-                  onClick={() => performCheckIn(gym?.id, gym?.connection_code || '123456')}
+                  onClick={() => performCheckIn(gym?.id)}
                   disabled={loading}
                   style={{
                     padding: '8px 16px',
@@ -402,52 +344,6 @@ export default function MemberScanModal({
                 </button>
               </div>
             </div>
-          ) : (
-            <form onSubmit={handleSubmitCode}>
-              <div style={{ textAlign: 'center', marginBottom: '18px' }}>
-                <span style={{ fontSize: '13px', opacity: 0.8 }}>
-                  Gym reception ya counter poster par likha <b>6-Digit Code</b> enter karein:
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '18px' }}>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="e.g. 748291"
-                  autoFocus
-                  style={{
-                    width: '200px',
-                    textAlign: 'center',
-                    fontSize: '28px',
-                    fontWeight: 900,
-                    letterSpacing: '8px',
-                    padding: '10px',
-                    borderRadius: '14px',
-                    border: '2px solid var(--border, rgba(255,255,255,0.2))',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#FFFFFF',
-                  }}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || code.length < 4}
-                className="btn btn-primary"
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  borderRadius: '12px',
-                  fontWeight: 800,
-                  fontSize: '15px',
-                }}
-              >
-                {loading ? 'Verifying Code...' : 'Submit & Check-in'}
-              </button>
-            </form>
           )}
 
           {error && (

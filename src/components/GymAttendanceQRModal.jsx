@@ -6,7 +6,6 @@ export default function GymAttendanceQRModal({ isOpen = true, onClose, gym }) {
   const [qrDataUrl, setQrDataUrl] = useState('')
 
   const gymName = gym?.gym_name || 'Fitness Club'
-  const connectCode = gym?.connection_code || gym?.connect_code || '100000'
   const gymId = gym?.id || ''
 
   useEffect(() => {
@@ -17,7 +16,6 @@ export default function GymAttendanceQRModal({ isOpen = true, onClose, gym }) {
       type: 'gym_checkin',
       gym_id: gymId,
       gym_name: gymName,
-      code: connectCode,
     })
 
     QRCode.toDataURL(payload, {
@@ -36,7 +34,7 @@ export default function GymAttendanceQRModal({ isOpen = true, onClose, gym }) {
     return () => {
       active = false
     }
-  }, [isOpen, gymId, gymName, connectCode])
+  }, [isOpen, gymId, gymName])
 
   if (!isOpen) return null
 
@@ -124,20 +122,21 @@ export default function GymAttendanceQRModal({ isOpen = true, onClose, gym }) {
             )}
           </div>
 
-          {/* Manual Backup Code Box */}
+          {/* Front Desk Reception Tag */}
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px dashed rgba(255, 255, 255, 0.2)',
+              background: 'rgba(53, 185, 130, 0.1)',
+              border: '1px solid rgba(53, 185, 130, 0.3)',
               borderRadius: '14px',
               padding: '10px 16px',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '10px',
+              gap: '8px',
             }}
           >
-            <span style={{ fontSize: '12px', color: '#9CA3AF' }}>Manual Check-in Code:</span>
-            <b style={{ fontSize: '18px', letterSpacing: '3px', color: '#FF7A00' }}>{connectCode}</b>
+            <span style={{ fontSize: '13px', color: '#35B982', fontWeight: 600 }}>
+              ✓ Display at Gym Reception / Front Desk for Direct Attendance
+            </span>
           </div>
 
           <div style={{ marginTop: '20px', fontSize: '11px', color: '#6B7280' }}>

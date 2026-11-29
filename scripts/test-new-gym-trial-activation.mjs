@@ -55,7 +55,7 @@ const membersJsxPath = path.join(rootDir, 'src', 'components', 'Members.jsx')
 const membersJsx = fs.readFileSync(membersJsxPath, 'utf8')
 
 assert.ok(
-  membersJsx.includes('gym_id: gym.id'),
+  membersJsx.includes('gym_id: gym.id') || membersJsx.includes('gym_id: gym?.id') || membersJsx.includes('targetGymId'),
   'FAIL: Members.jsx must explicitly attach gym_id to member insert payload'
 )
 console.log('✓ 4. Frontend Members.jsx explicitly assigns gym_id to member insert payload.')

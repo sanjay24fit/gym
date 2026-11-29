@@ -13,6 +13,7 @@ import MemberReviewModal from './MemberReviewModal'
 import { getStoredMemberReview } from '../lib/reviews'
 import { fetchEliteMemberData } from '../lib/eliteMember'
 import { dueAmount } from '../lib/utils'
+import { initBackTrap } from '../lib/historyTrap'
 
 export default function MemberPortal({
   member: initialMember,
@@ -29,6 +30,21 @@ export default function MemberPortal({
   const [eliteData, setEliteData] = useState(null)
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [currentReview, setCurrentReview] = useState(null)
+  const [exitToast, setExitToast] = useState('')
+
+  // Hardware Back button trap for Member App
+  useEffect(() => {
+    if (isOwnerPreview) return
+    const unregister = initBackTrap({
+      isAtHome: () => activeTab === 'home',
+      onNavigateHome: () => setActiveTab('home'),
+      showExitToast: (msg) => {
+        setExitToast(msg)
+        setTimeout(() => setExitToast(''), 2000)
+      },
+    })
+    return () => unregister()
+  }, [activeTab, isOwnerPreview])
 
   // Load elite data on mount
   useEffect(() => {
@@ -522,6 +538,29 @@ export default function MemberPortal({
           handleRefresh()
         }}
       />
+      {/* Exit Toast Notification */}
+      {exitToast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '80px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(20, 20, 25, 0.94)',
+            color: '#FFFFFF',
+            padding: '8px 18px',
+            borderRadius: '20px',
+            fontSize: '13px',
+            fontWeight: 600,
+            zIndex: 99999,
+            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+            border: '1px solid rgba(255,255,255,0.15)',
+            pointerEvents: 'none',
+          }}
+        >
+          {exitToast}
+        </div>
+      )}
     </div>
   )
 }

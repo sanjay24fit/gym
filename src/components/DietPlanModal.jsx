@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { pushModalTrap } from '../lib/historyTrap'
 
 const PRESET_TEMPLATES = {
   muscle_building: {
@@ -58,6 +59,13 @@ export default function DietPlanModal({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+
+  // Hardware Back button trap
+  useEffect(() => {
+    if (!onClose) return
+    const unregister = pushModalTrap(onClose, 'diet_plan_modal')
+    return () => unregister()
+  }, [onClose])
 
   // Load existing diet if member has one
   useEffect(() => {

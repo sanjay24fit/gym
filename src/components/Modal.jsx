@@ -1,14 +1,22 @@
 import { useEffect } from 'react'
+import { pushModalTrap } from '../lib/historyTrap'
 
 export default function Modal({ title, onClose, children }) {
-  // Single Escape listener owned by the modal.
+  // Mobile Android Hardware/Gesture Back Button Trap + Keyboard Escape
   useEffect(() => {
+    if (!onClose) return
+    const unregisterTrap = pushModalTrap(onClose, title || 'modal')
+
     function handleKeyDown(event) {
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+
+    return () => {
+      unregisterTrap()
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose, title])
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>

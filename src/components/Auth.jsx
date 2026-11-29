@@ -51,7 +51,9 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
     area: '',
   })
 
-  // Member Email OTP Authentication State
+  // Member Authentication State: Phone (Default) vs Email OTP
+  const [memberAuthMode, setMemberAuthMode] = useState('phone') // 'phone' | 'email'
+  const [memberPhone, setMemberPhone] = useState(() => initialPhone || '')
   const [memberEmail, setMemberEmail] = useState('')
   const [memberOtpStep, setMemberOtpStep] = useState(false)
   const [memberOtpCode, setMemberOtpCode] = useState('')
@@ -107,6 +109,72 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
     if (/user not found/i.test(msg)) return 'No account found with this email address.'
     if (/token has expired or is invalid/i.test(msg)) return 'Invalid or expired verification code. Please check your Gmail.'
     return msg
+  }
+
+  // ==========================================================================
+  // GYM MEMBER: INSTANT DIRECT PHONE-BASED PASS LOGIN
+  // ==========================================================================
+  const handleMemberPhoneLogin = async (e) => {
+    if (e && e.preventDefault) e.preventDefault()
+    setError('')
+    setInfo('')
+
+    const clean = normalizePhone(memberPhone)
+    if (!clean || clean.length < 10) {
+      setError(
+        isHindi
+          ? 'कृपया एक वैध 10-अंकों का मोबाइल नंबर दर्ज करें।'
+          : isHinglish
+          ? 'Kripya ek valid 10-digit mobile number enter karein.'
+          : 'Please enter a valid 10-digit mobile number.'
+      )
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await lookupMemberPortal(clean)
+      if (!res.success) {
+        setError(
+          res.error || (
+            isHindi
+              ? `यह मोबाइल नंबर (+91 ${clean}) किसी भी जिम में पंजीकृत नहीं है। कृपया अपने जिम ओनर से कहें कि वे आपको सदस्य सूची में जोड़ें।`
+              : isHinglish
+              ? `Yeh mobile number (+91 ${clean}) kisi bhi Gym me registered nahi hai. Kripya apne gym owner se kahein ki wo aapko member list me add karein.`
+              : `This mobile number (+91 ${clean}) is not registered with any Gym. Please contact your gym owner to add you as a member.`
+          )
+        )
+        setLoading(false)
+        return
+      }
+
+      const memberships = res.memberships || []
+      if (memberships.length === 1) {
+        setInfo(
+          isHindi
+            ? `✓ कनेक्ट हो रहा है ${memberships[0].gym?.gym_name || 'Gym'}…`
+            : `✓ Connecting to ${memberships[0].gym?.gym_name || 'Gym'}…`
+        )
+        setTimeout(() => {
+          onMemberLogin(memberships[0])
+        }, 300)
+      } else if (memberships.length > 1) {
+        setAvailableMemberships(memberships)
+        setInfo(
+          isHindi
+            ? 'इस नंबर पर कई जिम सदस्यताएं मिली हैं। कृपया अपना जिम चुनें:'
+            : isHinglish
+            ? 'Is number par multiple gym memberships mili hain. Kripya apna gym select karein:'
+            : 'Multiple gym memberships found for this number. Please select your gym:'
+        )
+      } else {
+        setError('No active gym membership found for this mobile number.')
+      }
+    } catch (err) {
+      setError(err.message || 'Member lookup failed.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   // ==========================================================================
@@ -519,12 +587,132 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
           )}
 
           {/* ==============================================================
-              SECTION 1: GYM MEMBER (Registered Email + 6-Digit Email OTP)
+              SECTION 1: GYM MEMBER (Mobile Number / Email Pass Access)
           ============================================================== */}
           {role === 'member' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {!memberOtpStep ? (
-                /* STEP 1: Enter Registered Email Address */
+              {/* Member Auth Mode Switcher */}
+              <div
+                style={{
+                  display: 'flex',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  padding: '4px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  gap: '4px',
+                  marginBottom: '4px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMemberAuthMode('phone')
+                    setError('')
+                    setInfo('')
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                    background: memberAuthMode === 'phone' ? 'var(--primary, #FF6200)' : 'transparent',
+                    color: '#FFFFFF',
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  📱 Mobile Number
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMemberAuthMode('email')
+                    setError('')
+                    setInfo('')
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                    background: memberAuthMode === 'email' ? 'var(--primary, #FF6200)' : 'transparent',
+                    color: '#FFFFFF',
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  ✉️ Email OTP
+                </button>
+              </div>
+
+              {memberAuthMode === 'phone' ? (
+                /* STEP 1: Enter Registered Mobile Number */
+                <form onSubmit={handleMemberPhoneLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <label style={{ marginTop: '2px' }}>
+                    <span style={{ fontWeight: 600 }}>Registered Mobile Number *</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          fontWeight: 700,
+                          fontSize: '14px',
+                        }}
+                      >
+                        +91
+                      </span>
+                      <input
+                        required
+                        type="tel"
+                        autoFocus
+                        placeholder="9876543210"
+                        maxLength={10}
+                        value={memberPhone}
+                        onChange={(e) => {
+                          setMemberPhone(e.target.value.replace(/\D/g, ''))
+                          setError('')
+                          setInfo('')
+                        }}
+                        style={{
+                          paddingLeft: '48px',
+                          fontSize: '16px',
+                          fontWeight: 700,
+                          letterSpacing: '1px',
+                        }}
+                      />
+                    </div>
+                    <span className="muted small" style={{ display: 'block', marginTop: '5px', lineHeight: 1.4 }}>
+                      {isHindi
+                        ? 'अपने जिम में पंजीकृत 10-अंकों का मोबाइल नंबर दर्ज करें।'
+                        : isHinglish
+                        ? 'Apne gym me registered 10-digit mobile number enter karein.'
+                        : 'Enter the 10-digit mobile number registered with your gym.'}
+                    </span>
+                  </label>
+
+                  {error && <div className="alert error">{error}</div>}
+                  {info && <div className="alert info">{info}</div>}
+
+                  <button
+                    type="submit"
+                    className="btn primary full"
+                    disabled={loading || memberPhone.length < 10}
+                    style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                  >
+                    {loading
+                      ? (isHindi ? 'कनेक्ट हो रहा है…' : 'Connecting…')
+                      : (isHindi ? 'सदस्य पास खोलें →' : isHinglish ? 'Open Member Pass →' : 'Access Member Pass →')}
+                  </button>
+                </form>
+              ) : !memberOtpStep ? (
+                /* STEP 2A: Enter Registered Email Address */
                 <form onSubmit={handleSendMemberEmailOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <label style={{ marginTop: '2px' }}>
                     <span style={{ fontWeight: 600 }}>Registered Email Address *</span>

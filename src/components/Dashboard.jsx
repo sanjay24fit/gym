@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react'
-import GymConnectCode from './GymConnectCode'
+import React, { useState, useEffect, useMemo } from 'react'
 import ExpiryWhatsAppModal from './ExpiryWhatsAppModal'
 import CityLeaderboardModal from './CityLeaderboardModal'
 import MemberSearchClipboard from './MemberSearchClipboard'
@@ -93,18 +92,40 @@ export default function Dashboard({
     }
   }, [gym?.id, members.length])
 
-  const active = members.filter((m) => membershipStatus(m) !== 'expired')
-  const expiring = members
-    .filter((m) => membershipStatus(m) === 'expiring')
-    .sort((a, b) => (a.end_date || '').localeCompare(b.end_date || ''))
-  const expired = members.filter((m) => membershipStatus(m) === 'expired')
-  const expiringToday = members.filter((m) => daysLeft(m.end_date) === 0)
-  const expiringIn2Days = members.filter((m) => daysLeft(m.end_date) === 2)
-  const ptMembers = members.filter((m) => hasPersonalTrainer(m))
-
-  const due = members.filter((m) => dueAmount(m) > 0).sort((a, b) => dueAmount(b) - dueAmount(a))
-  const totalDue = due.reduce((s, m) => s + dueAmount(m), 0)
-  const totalCollected = members.reduce((s, m) => s + Number(m.paid_amount || 0), 0)
+  const {
+    active,
+    expiring,
+    expired,
+    expiringToday,
+    expiringIn2Days,
+    ptMembers,
+    due,
+    totalDue,
+    totalCollected,
+  } = useMemo(() => {
+    const act = members.filter((m) => membershipStatus(m) !== 'expired')
+    const exp = members
+      .filter((m) => membershipStatus(m) === 'expiring')
+      .sort((a, b) => (a.end_date || '').localeCompare(b.end_date || ''))
+    const expd = members.filter((m) => membershipStatus(m) === 'expired')
+    const expT = members.filter((m) => daysLeft(m.end_date) === 0)
+    const exp2 = members.filter((m) => daysLeft(m.end_date) === 2)
+    const pt = members.filter((m) => hasPersonalTrainer(m))
+    const d = members.filter((m) => dueAmount(m) > 0).sort((a, b) => dueAmount(b) - dueAmount(a))
+    const tDue = d.reduce((s, m) => s + dueAmount(m), 0)
+    const tCol = members.reduce((s, m) => s + Number(m.paid_amount || 0), 0)
+    return {
+      active: act,
+      expiring: exp,
+      expired: expd,
+      expiringToday: expT,
+      expiringIn2Days: exp2,
+      ptMembers: pt,
+      due: d,
+      totalDue: tDue,
+      totalCollected: tCol,
+    }
+  }, [members])
 
   // Calculations for hero metrics (truthful zeros — no fabricated fallbacks)
   const retentionRate =
@@ -876,9 +897,6 @@ export default function Dashboard({
         </button>
       </div>
 
-      {/* Gym Connect Code Section */}
-      <GymConnectCode gym={gym} onGymUpdated={onGymUpdated} />
-
       {/* 5. Quick Recaps & Operations Row */}
       <div className="quick-recaps-grid">
         {/* Register Actions Card */}
@@ -1081,21 +1099,25 @@ export default function Dashboard({
       </div>
 
       {/* 2-Day Expiry WhatsApp Notification Modal */}
-      <ExpiryWhatsAppModal
-        isOpen={showExpiryWhatsAppModal}
-        onClose={() => setShowExpiryWhatsAppModal(false)}
-        members={members}
-        gym={gym || { gym_name: gymName }}
-      />
+      {showExpiryWhatsAppModal && (
+        <ExpiryWhatsAppModal
+          isOpen={true}
+          onClose={() => setShowExpiryWhatsAppModal(false)}
+          members={members}
+          gym={gym || { gym_name: gymName }}
+        />
+      )}
 
       {/* City Gym Rankings & Leaderboard Modal */}
-      <CityLeaderboardModal
-        isOpen={showLeaderboardModal}
-        onClose={() => setShowLeaderboardModal(false)}
-        gym={gym || { gym_name: gymName }}
-        members={members}
-        onOpenSettings={() => (onAction ? onAction('profile') : onOpen('profile'))}
-      />
+      {showLeaderboardModal && (
+        <CityLeaderboardModal
+          isOpen={true}
+          onClose={() => setShowLeaderboardModal(false)}
+          gym={gym || { gym_name: gymName }}
+          members={members}
+          onOpenSettings={() => (onAction ? onAction('profile') : onOpen('profile'))}
+        />
+      )}
 
       {/* Quick Member Search Clipboard Modal */}
       {showSearchModal && (

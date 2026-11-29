@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { formatMoney, dueAmount } from '../lib/utils'
 import { supabase } from '../lib/supabase'
+import { pushModalTrap } from '../lib/historyTrap'
 
 export default function PendingPaymentsModal({
   members = [],
@@ -13,6 +14,13 @@ export default function PendingPaymentsModal({
   const [settleAmount, setSettleAmount] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // Hardware back button trap
+  useEffect(() => {
+    if (!onClose) return
+    const unregister = pushModalTrap(onClose, 'pending_payments_modal')
+    return () => unregister()
+  }, [onClose])
 
   // Filter only members with due > 0
   const pendingMembers = members.filter((m) => dueAmount(m) > 0)

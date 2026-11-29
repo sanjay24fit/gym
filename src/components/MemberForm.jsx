@@ -104,16 +104,20 @@ export default function MemberForm({ member, renew, onSave, onDelete, onScanNote
       return
     }
 
-    // Email Address is strictly mandatory for member creation & login access
-    const cleanEmail = (form.email || '').trim().toLowerCase()
-    if (!cleanEmail) {
-      setError('Email address is required. Members use this email to receive login OTP and access their dashboard.')
+    // Mobile number is mandatory for member login & attendance
+    const cleanPhone = (form.phone || '').trim().replace(/\D/g, '')
+    if (!cleanPhone || cleanPhone.length < 10) {
+      setError('Please enter a valid 10-digit mobile number for the member.')
       return
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(cleanEmail)) {
-      setError('Please enter a valid email address (e.g. member@gmail.com).')
-      return
+
+    const cleanEmail = (form.email || '').trim().toLowerCase()
+    if (cleanEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(cleanEmail)) {
+        setError('Please enter a valid email address (e.g. member@gmail.com).')
+        return
+      }
     }
 
     setSaving(true)
@@ -161,32 +165,30 @@ export default function MemberForm({ member, renew, onSave, onDelete, onScanNote
           </div>
         )}
 
-        {/* Existing Member Email Notice if Email was missing */}
-        {member && !member.email && (
-          <div className="alert warning small" style={{ marginBottom: '10px', fontSize: '12px' }}>
-            ⚠️ <strong>Action Required:</strong> This member does not have an email address yet. Add their email below so they can log in to the Member App using Email OTP.
-          </div>
-        )}
-
-        <label>Name<input required value={form.name} onChange={set('name')} disabled={renew} /></label>
+        <label>Name<input required value={form.name} onChange={set('name')} disabled={renew} placeholder="Full Name (e.g. Aditya Sharma)" /></label>
 
         <div className="row">
           <label>
-            <span>Email Address <b style={{ color: 'var(--primary, #FF6200)' }}>*</b></span>
+            <span>Mobile number <b style={{ color: 'var(--primary, #FF6200)' }}>*</b></span>
             <input
               required
+              type="tel"
+              value={form.phone}
+              onChange={set('phone')}
+              placeholder="10-digit mobile (e.g. 9876543210)"
+            />
+          </label>
+          <label>
+            <span>Email Address <span className="muted small">(Optional)</span></span>
+            <input
               type="email"
-              placeholder="member@gmail.com"
+              placeholder="member@gmail.com (optional)"
               value={form.email}
               onChange={set('email')}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck="false"
             />
-          </label>
-          <label>
-            <span>Mobile number</span>
-            <input type="tel" value={form.phone} onChange={set('phone')} placeholder="e.g. 9876543210" />
           </label>
         </div>
 

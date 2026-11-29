@@ -119,9 +119,17 @@ export default function Members({
       return
     }
 
+    let targetGymId = gym?.id
+    if (!targetGymId) {
+      try {
+        const { data: uData } = await supabase.auth.getUser()
+        targetGymId = uData?.user?.id
+      } catch {}
+    }
+
     const payload =
-      type === 'add' && gym?.id
-        ? { ...values, gym_id: gym.id }
+      type === 'add'
+        ? { ...values, gym_id: gym?.id || targetGymId }
         : values
 
     let res =
@@ -137,7 +145,13 @@ export default function Members({
           : await supabase.from('members').update(fallbackPayload).eq('id', member.id)
     }
 
-    if (res.error) return res.error.message
+    if (res.error) {
+      console.error('Member save error:', res.error)
+      if (res.error.message?.includes('row-level security') || res.error.code === '42501') {
+        return 'Gym Account Access Error: Row-level security ne block kiya. Kripya naya SQL migration Supabase me run karein ya page refresh karein.'
+      }
+      return res.error.message
+    }
     setDialog(null)
     await reload()
   }

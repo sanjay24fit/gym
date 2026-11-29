@@ -10,6 +10,7 @@ import {
   lookupMemberPortal,
   fetchMemberMembershipsByEmail,
 } from './lib/memberPortal'
+import { initBackTrap, pushModalTrap } from './lib/historyTrap'
 import Auth from './components/Auth'
 import Dashboard from './components/Dashboard'
 import SetupNotice from './components/SetupNotice'
@@ -140,6 +141,43 @@ export default function App() {
       window.navigator.standalone === true
     )
   })
+  const [exitToast, setExitToast] = useState('')
+
+  // Hardware Back Button Trap for Gym Owner Panel
+  useEffect(() => {
+    if (memberSession) return
+
+    const unregister = initBackTrap({
+      isAtHome: () => tab === 'dashboard' || tab === 'admin',
+      onNavigateHome: () => setTab('dashboard'),
+      showExitToast: (msg) => {
+        setExitToast(msg)
+        setTimeout(() => setExitToast(''), 2000)
+      },
+    })
+    return () => unregister()
+  }, [tab, memberSession])
+
+  // Trap for Member Preview Modal
+  useEffect(() => {
+    if (!memberPreview) return
+    const unregister = pushModalTrap(() => setMemberPreview(null), 'member_preview')
+    return () => unregister()
+  }, [memberPreview])
+
+  // Trap for Payment Collect Modal
+  useEffect(() => {
+    if (!paymentDialogMember) return
+    const unregister = pushModalTrap(() => setPaymentDialogMember(null), 'payment_dialog')
+    return () => unregister()
+  }, [paymentDialogMember])
+
+  // Trap for Download App Modal
+  useEffect(() => {
+    if (!showDownloadApp) return
+    const unregister = pushModalTrap(() => setShowDownloadApp(false), 'download_app')
+    return () => unregister()
+  }, [showDownloadApp])
 
   useEffect(() => {
     // Clear any legacy stored flag so browsers on mobile are never permanently blocked from seeing the install button
@@ -1030,6 +1068,30 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Floating Exit Toast Notification for Android Back Press */}
+      {exitToast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '80px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(20, 20, 25, 0.94)',
+            color: '#FFFFFF',
+            padding: '8px 18px',
+            borderRadius: '20px',
+            fontSize: '13px',
+            fontWeight: 600,
+            zIndex: 99999,
+            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+            border: '1px solid rgba(255,255,255,0.15)',
+            pointerEvents: 'none',
+          }}
+        >
+          {exitToast}
+        </div>
+      )}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/utils'
+import { pushModalTrap } from '../../lib/historyTrap'
 
 export default function MemberRenewModal({
   member,
@@ -36,6 +37,13 @@ export default function MemberRenewModal({
 
   const activePlan = planOptions.find((p) => p.months === selectedPlanMonths) || planOptions[0]
   const amountToPay = activePlan.amount
+
+  // Back button trap
+  useEffect(() => {
+    if (!onClose) return
+    const unregister = pushModalTrap(onClose, 'member_renew')
+    return () => unregister()
+  }, [onClose])
 
   // Generate UPI QR Code
   useEffect(() => {
