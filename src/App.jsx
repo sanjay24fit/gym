@@ -17,6 +17,7 @@ import SetupNotice from './components/SetupNotice'
 import GymLogo from './components/GymLogo'
 import SplashScreen from './components/SplashScreen'
 import AccessBlocked from './components/AccessBlocked'
+import ExitConfirmModal from './components/ExitConfirmModal'
 
 // Lazy-loaded components for fast mobile initial load and minimal initial bundle size
 const Members = lazy(() => import('./components/Members'))
@@ -141,7 +142,7 @@ export default function App() {
       window.navigator.standalone === true
     )
   })
-  const [exitToast, setExitToast] = useState('')
+  const [showExitConfirm, setShowExitConfirm] = useState(false)
 
   // Hardware Back Button Trap for Gym Owner Panel
   useEffect(() => {
@@ -150,10 +151,7 @@ export default function App() {
     const unregister = initBackTrap({
       isAtHome: () => tab === 'dashboard' || tab === 'admin',
       onNavigateHome: () => setTab('dashboard'),
-      showExitToast: (msg) => {
-        setExitToast(msg)
-        setTimeout(() => setExitToast(''), 2000)
-      },
+      onRequestExitConfirmation: () => setShowExitConfirm(true),
     })
     return () => unregister()
   }, [tab, memberSession])
@@ -1069,29 +1067,11 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Floating Exit Toast Notification for Android Back Press */}
-      {exitToast && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '80px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(20, 20, 25, 0.94)',
-            color: '#FFFFFF',
-            padding: '8px 18px',
-            borderRadius: '20px',
-            fontSize: '13px',
-            fontWeight: 600,
-            zIndex: 99999,
-            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            pointerEvents: 'none',
-          }}
-        >
-          {exitToast}
-        </div>
-      )}
+      {/* PhonePe / Google Pay Style Exit Confirmation Dialog */}
+      <ExitConfirmModal
+        isOpen={showExitConfirm}
+        onClose={() => setShowExitConfirm(false)}
+      />
     </div>
   )
 }

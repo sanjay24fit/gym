@@ -34,9 +34,27 @@ export function pushModalTrap(closeFn, id = 'modal') {
 }
 
 /**
+ * Cleanly exits or closes the application (like PhonePe / GPay)
+ */
+export function performAppExit() {
+  if (typeof window === 'undefined') return
+  try {
+    window.close()
+  } catch {}
+
+  try {
+    if (window.history.length > 1) {
+      window.history.go(-2)
+    } else {
+      window.location.href = 'about:blank'
+    }
+  } catch {}
+}
+
+/**
  * Initializes the global popstate trap on the main window.
  */
-export function initBackTrap({ onNavigateHome, isAtHome, showExitToast }) {
+export function initBackTrap({ onNavigateHome, isAtHome, onRequestExitConfirmation, showExitToast }) {
   if (typeof window === 'undefined') return () => {}
 
   const handlePopState = () => {
@@ -60,14 +78,21 @@ export function initBackTrap({ onNavigateHome, isAtHome, showExitToast }) {
       return
     }
 
-    // 3. Root Home screen: double-tap back to exit
-    const now = Date.now()
-    if (now < exitAllowedUntil) {
-      // User tapped back again within 2 seconds: allow standard exit
+    // 3. Root Home screen: Trigger Exit Confirmation Dialog (like PhonePe / Google Pay)
+    if (typeof onRequestExitConfirmation === 'function') {
+      try {
+        window.history.pushState({ gymHome: true }, '')
+      } catch {}
+      onRequestExitConfirmation()
       return
     }
 
-    // First back tap on root screen: trap and show brief confirmation
+    // Fallback double-tap if no confirmation callback provided
+    const now = Date.now()
+    if (now < exitAllowedUntil) {
+      return
+    }
+
     exitAllowedUntil = now + 2000
     if (typeof showExitToast === 'function') {
       showExitToast('Press back again to exit')

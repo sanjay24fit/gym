@@ -14,6 +14,7 @@ import { getStoredMemberReview } from '../lib/reviews'
 import { fetchEliteMemberData } from '../lib/eliteMember'
 import { dueAmount } from '../lib/utils'
 import { initBackTrap } from '../lib/historyTrap'
+import ExitConfirmModal from './ExitConfirmModal'
 
 export default function MemberPortal({
   member: initialMember,
@@ -30,7 +31,7 @@ export default function MemberPortal({
   const [eliteData, setEliteData] = useState(null)
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [currentReview, setCurrentReview] = useState(null)
-  const [exitToast, setExitToast] = useState('')
+  const [showExitConfirm, setShowExitConfirm] = useState(false)
 
   // Hardware Back button trap for Member App
   useEffect(() => {
@@ -38,10 +39,7 @@ export default function MemberPortal({
     const unregister = initBackTrap({
       isAtHome: () => activeTab === 'home',
       onNavigateHome: () => setActiveTab('home'),
-      showExitToast: (msg) => {
-        setExitToast(msg)
-        setTimeout(() => setExitToast(''), 2000)
-      },
+      onRequestExitConfirmation: () => setShowExitConfirm(true),
     })
     return () => unregister()
   }, [activeTab, isOwnerPreview])
@@ -538,29 +536,11 @@ export default function MemberPortal({
           handleRefresh()
         }}
       />
-      {/* Exit Toast Notification */}
-      {exitToast && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '80px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(20, 20, 25, 0.94)',
-            color: '#FFFFFF',
-            padding: '8px 18px',
-            borderRadius: '20px',
-            fontSize: '13px',
-            fontWeight: 600,
-            zIndex: 99999,
-            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            pointerEvents: 'none',
-          }}
-        >
-          {exitToast}
-        </div>
-      )}
+      {/* PhonePe / Google Pay Style Exit Confirmation Dialog */}
+      <ExitConfirmModal
+        isOpen={showExitConfirm}
+        onClose={() => setShowExitConfirm(false)}
+      />
     </div>
   )
 }
