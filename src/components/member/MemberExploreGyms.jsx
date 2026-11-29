@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 
 export default function MemberExploreGyms({ member, currentGym, onSelectGym }) {
-  const [scope, setScope] = useState('city') // 'nearby' | 'city' | 'state' | 'all'
+  const [scope, setScope] = useState('all') // 'all' | 'nearby' | 'city' | 'state'
   const [selectedCity, setSelectedCity] = useState(currentGym?.city || 'Udaipur')
   const [selectedState, setSelectedState] = useState(currentGym?.state || 'Rajasthan')
   const [searchQuery, setSearchQuery] = useState('')
@@ -199,6 +199,24 @@ export default function MemberExploreGyms({ member, currentGym, onSelectGym }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '16px' }}>
           <button
             type="button"
+            onClick={() => setScope('all')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '999px',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: '1px solid',
+              background: scope === 'all' ? '#FF6200' : 'var(--card)',
+              color: scope === 'all' ? '#FFFFFF' : 'var(--text)',
+              borderColor: scope === 'all' ? '#FF6200' : 'var(--border)',
+            }}
+          >
+            All Over Gyms (All India)
+          </button>
+
+          <button
+            type="button"
             onClick={() => setScope('city')}
             style={{
               padding: '6px 14px',
@@ -231,24 +249,6 @@ export default function MemberExploreGyms({ member, currentGym, onSelectGym }) {
             }}
           >
             Across {selectedState}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '999px',
-              fontSize: '12.5px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              border: '1px solid',
-              background: scope === 'all' ? '#FF6200' : 'var(--card)',
-              color: scope === 'all' ? '#FFFFFF' : 'var(--text)',
-              borderColor: scope === 'all' ? '#FF6200' : 'var(--border)',
-            }}
-          >
-            All Registered Gyms
           </button>
 
           {/* City Dropdown when City scope active */}

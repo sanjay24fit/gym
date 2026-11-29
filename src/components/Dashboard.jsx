@@ -872,7 +872,7 @@ export default function Dashboard({
 
             <span style={{ fontSize: '12.5px', opacity: 0.9, display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '3px', color: '#FFF5F0' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span>{gym?.area || 'City Center'}, {gym?.city || 'Udaipur'} {gym?.pincode ? `· PIN ${gym.pincode}` : ''} · Live Leaderboard Decided by Member Reviews</span>
+              <span>{gym?.area || 'City Center'}, {gym?.city || 'Udaipur'} {gym?.pincode ? `· PIN ${gym.pincode}` : ''} · Live All-India Leaderboard Decided by Member Reviews</span>
             </span>
           </div>
         </div>
@@ -893,7 +893,7 @@ export default function Dashboard({
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
           }}
         >
-          <span>View City Rankings & Leaderboard →</span>
+          <span>View Gym Rankings & Leaderboard →</span>
         </button>
       </div>
 

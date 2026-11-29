@@ -174,3 +174,19 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_member_portal_data(text) TO anon, authenticated;
+
+-- 7. Allow all authenticated and anonymous users to view registered non-blocked gyms in public directory / leaderboard
+ALTER TABLE public.gyms ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "gyms_select_own_or_admin" ON public.gyms;
+DROP POLICY IF EXISTS "gyms_select_public_directory" ON public.gyms;
+CREATE POLICY "gyms_select_public_directory" ON public.gyms
+  FOR SELECT TO authenticated, anon
+  USING (coalesce(status, 'active') != 'blocked');
+
+DROP POLICY IF EXISTS "gyms_update_own_or_admin" ON public.gyms;
+CREATE POLICY "gyms_update_own_or_admin" ON public.gyms
+  FOR UPDATE TO authenticated
+  USING (id = auth.uid() OR public.is_admin())
+  WITH CHECK (id = auth.uid() OR public.is_admin());
+

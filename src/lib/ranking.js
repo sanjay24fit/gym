@@ -441,12 +441,13 @@ export async function fetchPublicGymRankings({
 }
 
 /**
- * Backward compatibility function for CityRankings.jsx
+ * Backward compatibility function for CityRankings.jsx and modals
  */
-export async function fetchRegisteredCityGyms(city = 'Udaipur', gymId = null, currentGym = null) {
+export async function fetchRegisteredCityGyms(city = 'all', gymId = null, currentGym = null) {
+  const isAll = !city || city.toLowerCase() === 'all' || city.toLowerCase() === 'all india'
   return fetchPublicGymRankings({
-    scope: city ? 'city' : 'all',
-    location: city || 'Udaipur',
+    scope: isAll ? 'all' : 'city',
+    location: isAll ? '' : city,
     gymId,
     currentGym,
   })
@@ -455,7 +456,7 @@ export async function fetchRegisteredCityGyms(city = 'Udaipur', gymId = null, cu
 /**
  * Backward compatibility wrapper for older callers
  */
-export async function fetchCityGymRankings(city = 'Udaipur', gymId = null, _localMembers = []) {
+export async function fetchCityGymRankings(city = 'all', gymId = null, _localMembers = []) {
   const res = await fetchRegisteredCityGyms(city, gymId)
   return {
     ...res,

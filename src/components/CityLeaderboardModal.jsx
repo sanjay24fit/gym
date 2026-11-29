@@ -10,7 +10,7 @@ export default function CityLeaderboardModal({
   members = [],
   onOpenSettings,
 }) {
-  const [selectedCity, setSelectedCity] = useState(gym?.city || 'Udaipur')
+  const [selectedCity, setSelectedCity] = useState('All India')
   const [activeTab, setActiveTab] = useState('leaderboard') // 'leaderboard' | 'reviews'
   const [loading, setLoading] = useState(true)
   const [rankData, setRankData] = useState(null)
@@ -62,11 +62,11 @@ export default function CityLeaderboardModal({
   const trophy = isRanked ? `#${rankData?.my_rank || 1}` : 'Rank'
 
   return (
-    <Modal title={`${selectedCity} Gym Leaderboard & Rankings`} onClose={onClose}>
+    <Modal title={selectedCity === 'All India' ? 'All-India Gym Leaderboard & Rankings' : `${selectedCity} Gym Leaderboard & Rankings`} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '640px' }}>
         {/* City Filter Pills */}
         <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
-          {POPULAR_CITIES.slice(0, 6).map((c) => (
+          {['All India', ...POPULAR_CITIES.slice(0, 6)].map((c) => (
             <button
               key={c}
               type="button"
@@ -74,7 +74,7 @@ export default function CityLeaderboardModal({
               onClick={() => setSelectedCity(c)}
               style={{ padding: '4px 12px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
             >
-              {c}
+              {c === 'All India' ? 'All India (All Gyms)' : c}
             </button>
           ))}
         </div>
@@ -107,13 +107,13 @@ export default function CityLeaderboardModal({
               </h2>
               <span style={{ fontSize: '12.5px', opacity: 0.85, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span>{gym?.area || 'City Center'}, {selectedCity} · ★ {avgRating} ({totalReviews} Member Reviews)</span>
+                <span>{gym?.area || 'City Center'}, {gym?.city || 'Udaipur'} · ★ {avgRating} ({totalReviews} Member Reviews)</span>
               </span>
             </div>
 
             <div style={{ textAlign: 'right', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: '16px', padding: '10px 16px' }}>
               <span style={{ fontSize: '11px', textTransform: 'uppercase', opacity: 0.7, display: 'block', fontWeight: 700 }}>
-                City Rank
+                {selectedCity === 'All India' ? 'Platform Rank' : 'City Rank'}
               </span>
               <div style={{ fontSize: '32px', fontWeight: 900, color: '#fbbf24', lineHeight: 1.1 }}>
                 #{myRank}
@@ -163,7 +163,7 @@ export default function CityLeaderboardModal({
             onClick={() => setActiveTab('leaderboard')}
             style={{ fontSize: '12.5px', padding: '7px 16px', fontWeight: 700 }}
           >
-            City Leaderboard (200+ Gyms)
+            {selectedCity === 'All India' ? 'All-India Leaderboard' : `City Leaderboard (${selectedCity})`}
           </button>
           <button
             type="button"
@@ -180,7 +180,7 @@ export default function CityLeaderboardModal({
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 800 }}>
-                Top Gyms in {selectedCity}
+                {selectedCity === 'All India' ? 'Top Gyms Across India' : `Top Gyms in ${selectedCity}`}
               </h4>
               <span className="small muted">
                 Verified Platform Benchmark

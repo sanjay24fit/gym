@@ -183,7 +183,7 @@ function LaurelRight() {
 export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
   const defaultCity = gym?.city || 'Udaipur'
   const defaultState = gym?.state || 'Rajasthan'
-  const [scope, setScope] = useState('city') // 'city' | 'state' | 'all' | 'nearby'
+  const [scope, setScope] = useState('all') // 'all' | 'city' | 'state' | 'nearby'
   const [selectedCity, setSelectedCity] = useState(defaultCity)
   const [selectedState, setSelectedState] = useState(defaultState)
   const [userCoords, setUserCoords] = useState(null)
@@ -369,6 +369,24 @@ export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
+            onClick={() => setScope('all')}
+            style={{
+              padding: '7px 14px',
+              borderRadius: '999px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: '1px solid',
+              background: scope === 'all' ? '#FF6200' : 'var(--card)',
+              color: scope === 'all' ? '#FFFFFF' : 'var(--text)',
+              borderColor: scope === 'all' ? '#FF6200' : 'var(--border)',
+            }}
+          >
+            All India (All Gyms)
+          </button>
+
+          <button
+            type="button"
             onClick={() => setScope('city')}
             style={{
               padding: '7px 14px',
@@ -401,24 +419,6 @@ export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
             }}
           >
             Across State
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            style={{
-              padding: '7px 14px',
-              borderRadius: '999px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              border: '1px solid',
-              background: scope === 'all' ? '#FF6200' : 'var(--card)',
-              color: scope === 'all' ? '#FFFFFF' : 'var(--text)',
-              borderColor: scope === 'all' ? '#FF6200' : 'var(--border)',
-            }}
-          >
-            All India
           </button>
 
           <button
@@ -556,7 +556,7 @@ export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Trophy size={18} color="#FACC15" fill="#FACC15" />
                   <span style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#FACC15' }}>
-                    Top Gyms in {selectedCity}
+                    {scope === 'all' ? 'All-India Platform Leaderboard' : scope === 'state' ? `Top Gyms in ${selectedState}` : `Top Gyms in ${selectedCity}`}
                   </span>
                 </div>
                 <span
@@ -613,7 +613,7 @@ export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
               {/* Subtitle: 1st in City */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px', marginBottom: '14px', color: '#FDE047', fontSize: '12.5px', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.6)', zIndex: 2 }}>
                 <MapPin size={13} color="#FDE047" />
-                <span>1st in City</span>
+                <span>{scope === 'all' ? `#1 Champion Across Platform (${firstPlace.city || 'India'})` : scope === 'state' ? `1st in ${selectedState}` : `1st in ${selectedCity}`}</span>
               </div>
 
               {/* 3D Golden Pedestal Container with Laurel Wreath and Spotlight */}
@@ -816,7 +816,7 @@ export default function CityRankings({ gym, onRefreshGym: _onRefreshGym }) {
             {loading ? (
               <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
                 <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '3px solid rgba(255, 98, 0, 0.2)', borderTopColor: '#FF6200', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }} />
-                <span>Loading registered gyms in {selectedCity}…</span>
+                <span>Loading registered gyms {scope === 'all' ? 'across all regions' : `in ${selectedCity}`}…</span>
               </div>
             ) : filteredGyms.length === 0 ? (
               /* Clean Empty State */
