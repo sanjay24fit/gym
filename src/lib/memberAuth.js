@@ -230,7 +230,7 @@ export async function checkMemberEmailEligible(email) {
       return data
     }
 
-    // Graceful fallback if RPC is compiling or migrating
+    // Graceful fallback if RPC is compiling, migrating, or missing in schema cache
     if (error && (error.code === 'PGRST202' || error.message?.includes('not found') || error.message?.includes('schema cache'))) {
       const { data: rawCheck, error: rawErr } = await supabase
         .from('members')
@@ -240,6 +240,12 @@ export async function checkMemberEmailEligible(email) {
 
       if (!rawErr && rawCheck && rawCheck.length > 0) {
         return { eligible: true, count: rawCheck.length }
+      }
+      // If direct query has permission denied (42501) because table RLS is enabled and RPC is missing,
+      // allow Supabase Auth to proceed so the member is not hard-blocked by missing RPC cache!
+      if (rawErr && (rawErr.code === '42501' || rawErr.message?.includes('permission denied'))) {
+        console.warn('RPC check_member_email_eligible missing in Supabase, allowing auth fallback')
+        return { eligible: true, rpcMissing: true }
       }
       return {
         eligible: false,
