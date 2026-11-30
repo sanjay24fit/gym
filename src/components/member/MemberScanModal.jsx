@@ -108,6 +108,13 @@ export default function MemberScanModal({
       } catch (e) {}
     } else if (/^\d{6}$/.test(val.trim())) {
       detectedCode = val.trim()
+    } else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim())) {
+      detectedGymId = val.trim()
+    } else if (val.includes('gym_id=')) {
+      try {
+        const u = new URL(val)
+        detectedGymId = u.searchParams.get('gym_id')
+      } catch (e) {}
     }
 
     await performCheckIn(detectedGymId || gym?.id, detectedCode)
@@ -121,10 +128,11 @@ export default function MemberScanModal({
     try {
       let rpcSuccess = false
       let rpcData = null
+      const targetGymId = gymId || gym?.id || null
 
       try {
         const { data, error: rpcErr } = await supabase.rpc('member_qr_check_in', {
-          p_gym_id: gymId || gym?.id || null,
+          p_gym_id: targetGymId,
           p_gym_code: gymCode || null,
           p_member_id: member?.id || null,
           p_member_phone: member?.phone || null,
@@ -137,6 +145,30 @@ export default function MemberScanModal({
         }
       } catch (err) {
         console.warn('RPC call failed:', err)
+      }
+
+      // Direct fallback to member_attendance table if RPC wasn't successful
+      if (!rpcSuccess && targetGymId && member?.id) {
+        try {
+          const todayStr = new Date().toISOString().split('T')[0]
+          const nowIso = new Date().toISOString()
+          const { error: directErr } = await supabase.from('member_attendance').upsert(
+            {
+              gym_id: targetGymId,
+              member_id: member.id,
+              user_id: member.user_id || undefined,
+              attendance_date: todayStr,
+              check_in_time: nowIso,
+              status: 'present',
+            },
+            { onConflict: 'member_id,attendance_date' }
+          )
+          if (!directErr) {
+            rpcSuccess = true
+          }
+        } catch (e) {
+          console.warn('Direct attendance upsert fallback error:', e)
+        }
       }
 
       // Record attendance locally so member portal updates instantly without delay

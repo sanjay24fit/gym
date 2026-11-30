@@ -66,23 +66,70 @@ export default function Dashboard({
   // Fetch or calculate today's real-time attendance stats
   const loadAttendance = useCallback(async () => {
     if (gym?.id) {
+      let rpcStats = null
       try {
         const { data, error } = await supabase.rpc('get_today_gym_attendance', { p_gym_id: gym.id })
         if (!error && data && data.success) {
-          setAttendanceStats({
-            attendance_pct: Number(data.attendance_pct ?? data.attendance_rate ?? 0),
-            present_count: Number(data.present_today ?? data.present_count ?? 0),
-            working_out_count: Number(data.working_out ?? data.working_out_count ?? 0),
-            absent_count: Number(data.absent_today ?? data.absent_count ?? 0),
-            total_members: Number(data.total_members ?? members.length),
-            checkins: Array.isArray(data.checkins) ? data.checkins : [],
-          })
-          return
+          rpcStats = data
         }
       } catch (e) {
         console.warn('loadAttendance RPC error:', e)
       }
+
+      // Direct count & rows from member_attendance to guarantee 100% real check-in details
+      try {
+        const todayStr = new Date().toISOString().split('T')[0]
+        const { data: directRows, error: directErr } = await supabase
+          .from('member_attendance')
+          .select('id, member_id, check_in_time, status')
+          .eq('gym_id', gym.id)
+          .eq('attendance_date', todayStr)
+
+        if (!directErr && Array.isArray(directRows)) {
+          const directPresent = directRows.filter((r) => r.status === 'present').length
+          const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000
+          const directWorking = directRows.filter(
+            (r) => r.check_in_time && new Date(r.check_in_time).getTime() >= twoHoursAgo
+          ).length
+          const tot = members.length || Number(rpcStats?.total_members || 0)
+          const pres = Math.max(directPresent, Number(rpcStats?.present_today ?? rpcStats?.present_count ?? 0))
+          const work = Math.max(directWorking, Number(rpcStats?.working_out ?? rpcStats?.working_out_count ?? 0))
+          const abs = Math.max(0, tot - pres)
+          const pct = tot > 0 ? Math.round((pres / tot) * 100) : 0
+
+          setAttendanceStats({
+            attendance_pct: pct,
+            present_count: pres,
+            working_out_count: work,
+            absent_count: abs,
+            total_members: tot,
+            checkins: directRows,
+          })
+          return
+        }
+      } catch (e) {
+        console.warn('Direct attendance load error:', e)
+      }
+
+      if (rpcStats) {
+        const pres = Number(rpcStats.present_today ?? rpcStats.present_count ?? 0)
+        const work = Number(rpcStats.working_out ?? rpcStats.working_out_count ?? 0)
+        const tot = members.length || Number(rpcStats.total_members ?? 0)
+        const abs = Math.max(0, tot - pres)
+        const pct = tot > 0 ? Math.round((pres / tot) * 100) : 0
+
+        setAttendanceStats({
+          attendance_pct: pct,
+          present_count: pres,
+          working_out_count: work,
+          absent_count: abs,
+          total_members: tot,
+          checkins: Array.isArray(rpcStats.checkins) ? rpcStats.checkins : [],
+        })
+        return
+      }
     }
+
     const tot = members.length
     const simPresent = Math.round(tot * 0.5)
     const simWorking = Math.round(simPresent * 0.35)
@@ -99,6 +146,30 @@ export default function Dashboard({
   useEffect(() => {
     loadAttendance()
   }, [loadAttendance])
+
+  // Real-time live attendance subscription for owner dashboard
+  useEffect(() => {
+    if (!gym?.id) return
+    const channel = supabase
+      .channel(`dashboard-attendance-realtime-${gym.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'member_attendance',
+          filter: `gym_id=eq.${gym.id}`,
+        },
+        () => {
+          loadAttendance()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [gym?.id, loadAttendance])
 
   const {
     active,
@@ -418,9 +489,22 @@ export default function Dashboard({
               <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981' }} />
               <b style={{ fontSize: '15px' }}>Attendance Overview</b>
             </div>
-            <span style={{ fontSize: '11.5px', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Today's Live
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowTodayAttendanceModal(true)}
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                borderRadius: '999px',
+                padding: '3px 12px',
+                color: 'var(--text, #ffffff)',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              View
+            </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '16px' }}>
