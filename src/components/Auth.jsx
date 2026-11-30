@@ -15,6 +15,9 @@ import {
   checkMemberEmailEligible,
   normalizeMemberEmail,
   isValidEmailFormat,
+  memberSignInWithPassword,
+  memberSignUpWithPassword,
+  memberResetPassword,
 } from '../lib/memberAuth'
 
 export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initialPhone = '' }) {
@@ -51,10 +54,12 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
     area: '',
   })
 
-  // Member Authentication State: Phone (Default) vs Email OTP
-  const [memberAuthMode, setMemberAuthMode] = useState('phone') // 'phone' | 'email'
-  const [memberPhone, setMemberPhone] = useState(() => initialPhone || '')
+  // Member Authentication State: Login (Email + Password) | Signup | Forgot | Email OTP
+  const [memberMode, setMemberMode] = useState('login') // 'login' | 'signup' | 'forgot' | 'otp'
   const [memberEmail, setMemberEmail] = useState('')
+  const [memberPassword, setMemberPassword] = useState('')
+  const [memberConfirmPassword, setMemberConfirmPassword] = useState('')
+  const [showMemberPassword, setShowMemberPassword] = useState(false)
   const [memberOtpStep, setMemberOtpStep] = useState(false)
   const [memberOtpCode, setMemberOtpCode] = useState('')
   const [memberOtpTimer, setMemberOtpTimer] = useState(0)
@@ -112,38 +117,63 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
   }
 
   // ==========================================================================
-  // GYM MEMBER: INSTANT DIRECT PHONE-BASED PASS LOGIN
+  // GYM MEMBER: PASSWORD LOGIN (ONLY REGISTERED EMAILS)
   // ==========================================================================
-  const handleMemberPhoneLogin = async (e) => {
+  const handleMemberPasswordLogin = async (e) => {
     if (e && e.preventDefault) e.preventDefault()
     setError('')
     setInfo('')
 
-    const clean = normalizePhone(memberPhone)
-    if (!clean || clean.length < 10) {
+    const cleanEmail = normalizeMemberEmail(memberEmail)
+    if (!cleanEmail || !isValidEmailFormat(cleanEmail)) {
       setError(
         isHindi
-          ? 'कृपया एक वैध 10-अंकों का मोबाइल नंबर दर्ज करें।'
+          ? 'कृपया एक वैध ईमेल पता दर्ज करें (उदा. member@gmail.com)।'
           : isHinglish
-          ? 'Kripya ek valid 10-digit mobile number enter karein.'
-          : 'Please enter a valid 10-digit mobile number.'
+          ? 'Kripya ek valid email address enter karein (e.g. member@gmail.com).'
+          : 'Please enter a valid email address (e.g. member@gmail.com).'
+      )
+      return
+    }
+
+    if (!memberPassword) {
+      setError(
+        isHindi
+          ? 'कृपया अपना पासवर्ड दर्ज करें।'
+          : isHinglish
+          ? 'Kripya apna password enter karein.'
+          : 'Please enter your password.'
       )
       return
     }
 
     setLoading(true)
     try {
-      const res = await lookupMemberPortal(clean)
+      const res = await memberSignInWithPassword({
+        email: cleanEmail,
+        password: memberPassword,
+      })
+
       if (!res.success) {
-        setError(
-          res.error || (
+        if (res.notRegistered) {
+          setError(
             isHindi
-              ? `यह मोबाइल नंबर (+91 ${clean}) किसी भी जिम में पंजीकृत नहीं है। कृपया अपने जिम ओनर से कहें कि वे आपको सदस्य सूची में जोड़ें।`
+              ? `यह ईमेल (${cleanEmail}) किसी भी जिम में पंजीकृत नहीं है। केवल जिम ओनर द्वारा जोड़े गए सदस्य ही लॉगिन कर सकते हैं। कृपया अपने जिम ओनर से संपर्क करें।`
               : isHinglish
-              ? `Yeh mobile number (+91 ${clean}) kisi bhi Gym me registered nahi hai. Kripya apne gym owner se kahein ki wo aapko member list me add karein.`
-              : `This mobile number (+91 ${clean}) is not registered with any Gym. Please contact your gym owner to add you as a member.`
+              ? `Yeh email (${cleanEmail}) kisi bhi Gym me registered nahi hai. Sirf gym owner ke dashboard me registered members hi login kar sakte hain. Kripya apne gym owner se kahein ki wo aapko member list me add karein.`
+              : `This email (${cleanEmail}) is not registered with any Gym. Only members registered by a gym owner can login. Please contact your gym owner to add you as a member.`
           )
-        )
+        } else {
+          setError(
+            res.error || (
+              isHindi
+                ? 'गलत ईमेल या पासवर्ड। यदि आपने अभी तक पासवर्ड नहीं बनाया है, तो "सदस्य साइन-अप" पर क्लिक करें।'
+                : isHinglish
+                ? 'Galat email ya password. Agar aapne abhi tak password nahi banaya hai, toh neeche "Member Signup" par click karein.'
+                : 'Incorrect email or password. If you have not created a password yet, please click "Member Signup" below.'
+            )
+          )
+        }
         setLoading(false)
         return
       }
@@ -162,16 +192,157 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
         setAvailableMemberships(memberships)
         setInfo(
           isHindi
-            ? 'इस नंबर पर कई जिम सदस्यताएं मिली हैं। कृपया अपना जिम चुनें:'
+            ? 'इस ईमेल पर कई जिम सदस्यताएं मिली हैं। कृपया अपना जिम चुनें:'
             : isHinglish
-            ? 'Is number par multiple gym memberships mili hain. Kripya apna gym select karein:'
-            : 'Multiple gym memberships found for this number. Please select your gym:'
+            ? 'Is email par multiple gym memberships mili hain. Kripya apna gym select karein:'
+            : 'Multiple gym memberships found for this email. Please select your gym:'
         )
       } else {
-        setError('No active gym membership found for this mobile number.')
+        setError('No active gym membership found for this email address.')
       }
     } catch (err) {
-      setError(err.message || 'Member lookup failed.')
+      setError(err.message || 'Member login failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ==========================================================================
+  // GYM MEMBER: SIGNUP / CREATE PASSWORD (ONLY REGISTERED EMAILS)
+  // ==========================================================================
+  const handleMemberPasswordSignup = async (e) => {
+    if (e && e.preventDefault) e.preventDefault()
+    setError('')
+    setInfo('')
+
+    const cleanEmail = normalizeMemberEmail(memberEmail)
+    if (!cleanEmail || !isValidEmailFormat(cleanEmail)) {
+      setError(
+        isHindi
+          ? 'कृपया एक वैध ईमेल पता दर्ज करें (उदा. member@gmail.com)।'
+          : isHinglish
+          ? 'Kripya ek valid email address enter karein (e.g. member@gmail.com).'
+          : 'Please enter a valid email address (e.g. member@gmail.com).'
+      )
+      return
+    }
+
+    if (!memberPassword || memberPassword.length < 6) {
+      setError(
+        isHindi
+          ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'
+          : isHinglish
+          ? 'Password kam se kam 6 characters ka hona chahiye.'
+          : 'Password must be at least 6 characters long.'
+      )
+      return
+    }
+
+    if (memberPassword !== memberConfirmPassword) {
+      setError(
+        isHindi
+          ? 'पासवर्ड मेल नहीं खा रहे हैं। कृपया दोबारा जांचें।'
+          : isHinglish
+          ? 'Passwords match nahi kar rahe hain. Kripya re-enter karein.'
+          : 'Passwords do not match. Please re-enter.'
+      )
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await memberSignUpWithPassword({
+        email: cleanEmail,
+        password: memberPassword,
+      })
+
+      if (!res.success) {
+        if (res.notRegistered) {
+          setError(
+            isHindi
+              ? `यह ईमेल (${cleanEmail}) जिम ओनर के डैशबोर्ड में पंजीकृत नहीं है। केवल वही सदस्य साइन-अप कर सकते हैं जिनका ईमेल जिम ओनर ने दर्ज किया हो। कृपया पहले अपने जिम ओनर से संपर्क करें।`
+              : isHinglish
+              ? `Yeh email (${cleanEmail}) gym owner ke dashboard me registered nahi hai. Sirf wahi members signup kar sakte hain jinka email gym owner ne dashboard me add kiya ho. Kripya pehle apne gym owner se kahein ki wo aapka email member list me add karein.`
+              : `This email (${cleanEmail}) is not registered with any gym owner. Only members added by a gym owner can sign up. Please contact your gym owner to add your email first.`
+          )
+        } else {
+          setError(res.error || 'Failed to create member account.')
+        }
+        setLoading(false)
+        return
+      }
+
+      if (res.session && res.memberships?.length > 0) {
+        if (res.memberships.length === 1) {
+          setInfo(
+            isHindi
+              ? `✓ अकाउंट बन गया! कनेक्ट हो रहा है ${res.memberships[0].gym?.gym_name || 'Gym'}…`
+              : `✓ Account created! Connecting to ${res.memberships[0].gym?.gym_name || 'Gym'}…`
+          )
+          setTimeout(() => {
+            onMemberLogin(res.memberships[0])
+          }, 300)
+        } else {
+          setAvailableMemberships(res.memberships)
+          setInfo('Multiple gym memberships found. Please select your gym:')
+        }
+      } else {
+        setInfo(
+          isHindi
+            ? '✓ अकाउंट बन गया है! यदि ईमेल सत्यापन लिंक भेजा गया है, तो इनबॉक्स चेक करें और फिर लॉगिन करें।'
+            : isHinglish
+            ? '✓ Account create ho gaya! Kripya apna email check karein aur password se login karein.'
+            : '✓ Account created successfully! Please log in with your email and password.'
+        )
+        setMemberMode('login')
+      }
+    } catch (err) {
+      setError(err.message || 'Member signup failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ==========================================================================
+  // GYM MEMBER: FORGOT PASSWORD
+  // ==========================================================================
+  const handleMemberForgotPassword = async (e) => {
+    if (e && e.preventDefault) e.preventDefault()
+    setError('')
+    setInfo('')
+
+    const cleanEmail = normalizeMemberEmail(memberEmail)
+    if (!cleanEmail || !isValidEmailFormat(cleanEmail)) {
+      setError('Please enter a valid registered email address.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await memberResetPassword(cleanEmail)
+      if (!res.success) {
+        if (res.notRegistered) {
+          setError(
+            isHindi
+              ? `यह ईमेल (${cleanEmail}) किसी भी जिम में पंजीकृत नहीं है।`
+              : isHinglish
+              ? `Yeh email (${cleanEmail}) kisi bhi Gym me registered nahi hai.`
+              : `This email (${cleanEmail}) is not registered with any Gym.`
+          )
+        } else {
+          setError(res.error || 'Failed to send password reset link.')
+        }
+      } else {
+        setInfo(
+          isHindi
+            ? '✓ पासवर्ड रीसेट लिंक भेज दिया गया है! कृपया अपना ईमेल इनबॉक्स चेक करें।'
+            : isHinglish
+            ? '✓ Password reset link bhej diya gaya hai! Kripya apna Gmail / Inbox check karein.'
+            : '✓ Password reset link sent! Please check your email inbox and click the link to set a new password.'
+        )
+      }
+    } catch (err) {
+      setError(err.message || 'Password reset failed.')
     } finally {
       setLoading(false)
     }
@@ -464,6 +635,8 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
   }
 
   const isOwnerForgot = role === 'owner' && ownerMode === 'forgot'
+  const isMemberForgot = role === 'member' && memberMode === 'forgot'
+  const isMemberOtp = role === 'member' && memberMode === 'otp'
 
   return (
     <div className="center-page">
@@ -499,7 +672,11 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
                   ? 'Reset Password'
                   : 'Gym Manager · Owner'
                 : memberOtpStep
-                ? 'Mobile OTP Verification'
+                ? 'Email OTP Verification'
+                : isMemberForgot
+                ? 'Reset Member Password'
+                : memberMode === 'signup'
+                ? 'Gym Member · Signup'
                 : 'Gym Manager · Member'}
             </h1>
             <p className="muted small" style={{ margin: 0 }}>
@@ -510,13 +687,17 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
                   ? 'Enter your registered email to receive a password reset link'
                   : 'Smart management portal for gym owners'
                 : memberOtpStep
-                ? `Enter 6-digit code received on +91 ${normalizePhone(memberPhone)}`
-                : 'Enter your registered mobile number to access your gym pass'}
+                ? `Enter 6-digit code received on ${memberEmail}`
+                : isMemberForgot
+                ? 'Enter your registered gym email to receive a reset link'
+                : memberMode === 'signup'
+                ? 'Create a password for your registered gym member account'
+                : 'Enter your registered email & password to access your gym pass'}
             </p>
           </div>
 
           {/* Mobile App Install Button */}
-          {!isStandalone && onDownloadApp && !isOwnerForgot && !otpStep && (
+          {!isStandalone && onDownloadApp && !isOwnerForgot && !isMemberForgot && !otpStep && (
             <div style={{ textAlign: 'center', margin: '2px 0 6px' }}>
               <button
                 type="button"
@@ -539,7 +720,7 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
           )}
 
           {/* Primary Role Selector (Gym Owner vs Gym Member) */}
-          {!isOwnerForgot && !otpStep && (
+          {!isOwnerForgot && !isMemberForgot && !otpStep && (
             <div
               className="tabs"
               style={{
@@ -573,6 +754,7 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
                   setError('')
                   setInfo('')
                   setRole('member')
+                  setMemberMode('login')
                   setMemberOtpStep(false)
                 }}
                 style={{ fontWeight: 700, fontSize: '13px', padding: '9px 4px', borderRadius: '9px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
@@ -587,133 +769,43 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
           )}
 
           {/* ==============================================================
-              SECTION 1: GYM MEMBER (Mobile Number / Email Pass Access)
+              SECTION 1: GYM MEMBER (Email + Password Pass Access)
           ============================================================== */}
           {role === 'member' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* Member Auth Mode Switcher */}
-              <div
-                style={{
-                  display: 'flex',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  padding: '4px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  gap: '4px',
-                  marginBottom: '4px',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMemberAuthMode('phone')
-                    setError('')
-                    setInfo('')
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '8px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12.5px',
-                    cursor: 'pointer',
-                    background: memberAuthMode === 'phone' ? 'var(--primary, #FF6200)' : 'transparent',
-                    color: '#FFFFFF',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  📱 Mobile Number
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMemberAuthMode('email')
-                    setError('')
-                    setInfo('')
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '8px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12.5px',
-                    cursor: 'pointer',
-                    background: memberAuthMode === 'email' ? 'var(--primary, #FF6200)' : 'transparent',
-                    color: '#FFFFFF',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  ✉️ Email OTP
-                </button>
-              </div>
-
-              {memberAuthMode === 'phone' ? (
-                /* STEP 1: Enter Registered Mobile Number */
-                <form onSubmit={handleMemberPhoneLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <label style={{ marginTop: '2px' }}>
-                    <span style={{ fontWeight: 600 }}>Registered Mobile Number *</span>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
-                      <span
-                        style={{
-                          position: 'absolute',
-                          left: '12px',
-                          color: 'var(--primary, #FF6200)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          fontWeight: 700,
-                          fontSize: '14px',
-                        }}
-                      >
-                        +91
-                      </span>
-                      <input
-                        required
-                        type="tel"
-                        autoFocus
-                        placeholder="9876543210"
-                        maxLength={10}
-                        value={memberPhone}
-                        onChange={(e) => {
-                          setMemberPhone(e.target.value.replace(/\D/g, ''))
-                          setError('')
-                          setInfo('')
-                        }}
-                        style={{
-                          paddingLeft: '48px',
-                          fontSize: '16px',
-                          fontWeight: 700,
-                          letterSpacing: '1px',
-                        }}
-                      />
-                    </div>
-                    <span className="muted small" style={{ display: 'block', marginTop: '5px', lineHeight: 1.4 }}>
-                      {isHindi
-                        ? 'अपने जिम में पंजीकृत 10-अंकों का मोबाइल नंबर दर्ज करें।'
-                        : isHinglish
-                        ? 'Apne gym me registered 10-digit mobile number enter karein.'
-                        : 'Enter the 10-digit mobile number registered with your gym.'}
-                    </span>
-                  </label>
-
-                  {error && <div className="alert error">{error}</div>}
-                  {info && <div className="alert info">{info}</div>}
-
+              {/* Member Sub-Mode Tabs (Login vs Signup) */}
+              {!isMemberForgot && !isMemberOtp && (
+                <div className="tabs" style={{ margin: '2px 0 6px', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                   <button
-                    type="submit"
-                    className="btn primary full"
-                    disabled={loading || memberPhone.length < 10}
-                    style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                    type="button"
+                    className={memberMode === 'login' ? 'active' : ''}
+                    onClick={() => {
+                      setError('')
+                      setInfo('')
+                      setMemberMode('login')
+                    }}
+                    style={{ fontSize: '12px', padding: '7px 4px' }}
                   >
-                    {loading
-                      ? (isHindi ? 'कनेक्ट हो रहा है…' : 'Connecting…')
-                      : (isHindi ? 'सदस्य पास खोलें →' : isHinglish ? 'Open Member Pass →' : 'Access Member Pass →')}
+                    {isHindi ? 'सदस्य लॉगिन' : isHinglish ? 'Member Login' : 'Member Login'}
                   </button>
-                </form>
-              ) : !memberOtpStep ? (
-                /* STEP 2A: Enter Registered Email Address */
-                <form onSubmit={handleSendMemberEmailOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <button
+                    type="button"
+                    className={memberMode === 'signup' ? 'active' : ''}
+                    onClick={() => {
+                      setError('')
+                      setInfo('')
+                      setMemberMode('signup')
+                    }}
+                    style={{ fontSize: '12px', padding: '7px 4px' }}
+                  >
+                    {isHindi ? 'सदस्य साइन-अप' : isHinglish ? 'Member Signup' : 'Member Signup'}
+                  </button>
+                </div>
+              )}
+
+              {/* MODE 1: MEMBER LOGIN WITH PASSWORD */}
+              {memberMode === 'login' && (
+                <form onSubmit={handleMemberPasswordLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <label style={{ marginTop: '2px' }}>
                     <span style={{ fontWeight: 600 }}>Registered Email Address *</span>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
@@ -752,94 +844,107 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
                         }}
                       />
                     </div>
+                  </label>
+
+                  <label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontWeight: 600 }}>Password *</span>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setError('')
+                          setInfo('')
+                          setMemberMode('forgot')
+                        }}
+                        style={{ fontSize: '11.5px', color: 'var(--primary, #FF6200)', fontWeight: 600 }}
+                      >
+                        {isHindi ? 'पासवर्ड भूल गए?' : isHinglish ? 'Forgot Password?' : 'Forgot Password?'}
+                      </button>
+                    </div>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                      <input
+                        required
+                        type={showMemberPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={memberPassword}
+                        onChange={(e) => {
+                          setMemberPassword(e.target.value)
+                          setError('')
+                          setInfo('')
+                        }}
+                        style={{
+                          paddingLeft: '40px',
+                          paddingRight: '40px',
+                          fontSize: '15px',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowMemberPassword(!showMemberPassword)}
+                        tabIndex={-1}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: 'var(--text-secondary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          padding: '4px',
+                        }}
+                      >
+                        {showMemberPassword ? (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                          </svg>
+                        ) : (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
                     <span className="muted small" style={{ display: 'block', marginTop: '5px', lineHeight: 1.4 }}>
                       {isHindi
-                        ? 'अपने जिम में पंजीकृत ईमेल पता दर्ज करें। लॉगिन के लिए 6-अंकों का OTP भेजा जाएगा।'
+                        ? 'केवल वही ईमेल दर्ज करें जो आपके जिम ओनर ने डैशबोर्ड में जोड़ी है।'
                         : isHinglish
-                        ? 'Apne gym me registered email address enter karein. Login ke liye 6-digit OTP code bhej diya jayega.'
-                        : 'Enter the email address registered with your gym. A 6-digit verification OTP will be sent to log in.'}
+                        ? 'Wahi email dalein jo gym owner ne dashboard me add kiya hai.'
+                        : 'Only the email registered by your gym owner in their gym dashboard is accepted.'}
                     </span>
                   </label>
 
-                  {error && <div className="alert error">{error}</div>}
-                  {info && <div className="alert info">{info}</div>}
-
-                  {/* Send Email OTP Button */}
-                  <button
-                    type="submit"
-                    className="btn primary full"
-                    disabled={loading || !memberEmail || !memberEmail.includes('@')}
-                    style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
-                  >
-                    {loading
-                      ? (isHindi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…')
-                      : (isHindi ? 'ईमेल OTP प्राप्त करें →' : isHinglish ? 'Send Email OTP →' : 'Send Verification OTP →')}
-                  </button>
-                </form>
-              ) : (
-                /* STEP 2: Enter 6-digit OTP received via Email */
-                <form onSubmit={handleVerifyMemberEmailOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0' }}>
-                    <span style={{ fontSize: '13px', color: 'var(--text)' }}>
-                      OTP sent to <b className="font-mono">{normalizeMemberEmail(memberEmail)}</b>
-                    </span>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-4px' }}>
                     <button
                       type="button"
                       className="link"
                       onClick={() => {
-                        setMemberOtpStep(false)
-                        setMemberOtpCode('')
                         setError('')
                         setInfo('')
+                        setMemberMode('otp')
+                        setMemberOtpStep(false)
                       }}
-                      style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}
+                      style={{ fontSize: '12px', color: 'var(--text-secondary)' }}
                     >
-                      Change Email
+                      ✉️ {isHindi ? 'ईमेल OTP से लॉगिन करें' : isHinglish ? 'Or Login with Email OTP' : 'Or Login with Email OTP'}
                     </button>
-                  </div>
-
-                  {/* 6-Digit OTP Input */}
-                  <label>
-                    <span style={{ fontWeight: 600 }}>Enter 6-Digit Email OTP *</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      autoFocus
-                      placeholder="• • • • • •"
-                      value={memberOtpCode}
-                      onChange={(e) => setMemberOtpCode(e.target.value.replace(/\D/g, ''))}
-                      style={{
-                        textAlign: 'center',
-                        fontSize: '22px',
-                        letterSpacing: '8px',
-                        fontWeight: 800,
-                        padding: '10px',
-                        marginTop: '4px',
-                        fontFamily: 'monospace, system-ui',
-                      }}
-                    />
-                  </label>
-
-                  {/* Resend Timer & Security Notice */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={handleResendMemberEmailOtp}
-                      disabled={memberOtpTimer > 0 || loading}
-                      style={{
-                        color: memberOtpTimer > 0 ? 'var(--text-secondary)' : 'var(--primary)',
-                        fontWeight: 700,
-                      }}
-                    >
-                      {memberOtpTimer > 0 ? `Resend OTP (${memberOtpTimer}s)` : 'Resend Email OTP'}
-                    </button>
-
-                    <span className="muted small" style={{ fontSize: '11px' }}>
-                      Valid for 5 mins
-                    </span>
                   </div>
 
                   {error && <div className="alert error">{error}</div>}
@@ -848,12 +953,494 @@ export default function Auth({ onDownloadApp, isInstalled, onMemberLogin, initia
                   <button
                     type="submit"
                     className="btn primary full"
-                    disabled={loading || memberOtpCode.length < 6}
+                    disabled={loading || !memberEmail || !memberPassword}
                     style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
                   >
-                    {loading ? 'Verifying OTP…' : 'Verify OTP & Open Dashboard →'}
+                    {loading
+                      ? (isHindi ? 'लॉगिन हो रहा है…' : 'Signing in…')
+                      : (isHindi ? 'सदस्य पास खोलें →' : isHinglish ? 'Open Member Pass →' : 'Access Member Pass →')}
                   </button>
+
+                  <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '13px' }}>
+                    <span className="muted">{isHindi ? 'नया सदस्य? ' : isHinglish ? 'Naya Member? ' : 'New member? '}</span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setError('')
+                        setInfo('')
+                        setMemberMode('signup')
+                      }}
+                      style={{ fontWeight: 700, color: 'var(--primary, #FF6200)' }}
+                    >
+                      {isHindi ? 'पासवर्ड बनाएं / साइन-अप करें →' : isHinglish ? 'Create Password / Sign Up →' : 'Create Password / Sign Up →'}
+                    </button>
+                  </div>
                 </form>
+              )}
+
+              {/* MODE 2: MEMBER SIGNUP (CREATE PASSWORD) */}
+              {memberMode === 'signup' && (
+                <form onSubmit={handleMemberPasswordSignup} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div
+                    style={{
+                      background: 'rgba(255, 98, 0, 0.08)',
+                      border: '1px solid rgba(255, 98, 0, 0.25)',
+                      borderRadius: '10px',
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      lineHeight: 1.4,
+                      color: 'var(--text)',
+                    }}
+                  >
+                    ℹ️ <b>{isHindi ? 'महत्वपूर्ण:' : isHinglish ? 'Zaroori:' : 'Note:'}</b>{' '}
+                    {isHindi
+                      ? 'केवल वही सदस्य साइन-अप कर सकते हैं जिनका ईमेल जिम ओनर ने अपने डैशबोर्ड में पंजीकृत किया है।'
+                      : isHinglish
+                      ? 'Sirf wahi members signup kar sakte hain jinka email gym owner ne dashboard me add kiya hai.'
+                      : 'Only members whose email address has been added by their gym owner can register.'}
+                  </div>
+
+                  <label style={{ marginTop: '2px' }}>
+                    <span style={{ fontWeight: 600 }}>Registered Email Address *</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="4" width="20" height="16" rx="2" />
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                        </svg>
+                      </span>
+                      <input
+                        required
+                        type="email"
+                        autoFocus
+                        placeholder="member@gmail.com"
+                        value={memberEmail}
+                        onChange={(e) => {
+                          setMemberEmail(e.target.value)
+                          setError('')
+                          setInfo('')
+                        }}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck="false"
+                        style={{
+                          paddingLeft: '40px',
+                          fontSize: '15px',
+                          fontWeight: 600,
+                        }}
+                      />
+                    </div>
+                  </label>
+
+                  <label>
+                    <span style={{ fontWeight: 600 }}>Create Password *</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                      <input
+                        required
+                        type={showMemberPassword ? 'text' : 'password'}
+                        placeholder="At least 6 characters"
+                        minLength={6}
+                        value={memberPassword}
+                        onChange={(e) => {
+                          setMemberPassword(e.target.value)
+                          setError('')
+                          setInfo('')
+                        }}
+                        style={{
+                          paddingLeft: '40px',
+                          paddingRight: '40px',
+                          fontSize: '15px',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowMemberPassword(!showMemberPassword)}
+                        tabIndex={-1}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: 'var(--text-secondary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          padding: '4px',
+                        }}
+                      >
+                        {showMemberPassword ? (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                          </svg>
+                        ) : (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  </label>
+
+                  <label>
+                    <span style={{ fontWeight: 600 }}>Confirm Password *</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        </svg>
+                      </span>
+                      <input
+                        required
+                        type={showMemberPassword ? 'text' : 'password'}
+                        placeholder="Re-enter your password"
+                        minLength={6}
+                        value={memberConfirmPassword}
+                        onChange={(e) => {
+                          setMemberConfirmPassword(e.target.value)
+                          setError('')
+                          setInfo('')
+                        }}
+                        style={{
+                          paddingLeft: '40px',
+                          paddingRight: '40px',
+                          fontSize: '15px',
+                        }}
+                      />
+                    </div>
+                  </label>
+
+                  {error && <div className="alert error">{error}</div>}
+                  {info && <div className="alert info">{info}</div>}
+
+                  <button
+                    type="submit"
+                    className="btn primary full"
+                    disabled={loading || !memberEmail || !memberPassword || !memberConfirmPassword}
+                    style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                  >
+                    {loading
+                      ? (isHindi ? 'खाता बनाया जा रहा है…' : 'Creating Account…')
+                      : (isHindi ? 'अकाउंट बनाएं और पास खोलें →' : isHinglish ? 'Create Account & Open Pass →' : 'Create Member Account →')}
+                  </button>
+
+                  <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '13px' }}>
+                    <span className="muted">{isHindi ? 'पहले से पासवर्ड बना है? ' : isHinglish ? 'Password pehle se bana hai? ' : 'Already set a password? '}</span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setError('')
+                        setInfo('')
+                        setMemberMode('login')
+                      }}
+                      style={{ fontWeight: 700, color: 'var(--primary, #FF6200)' }}
+                    >
+                      {isHindi ? 'लॉगिन करें →' : isHinglish ? 'Login karein →' : 'Login to Member Pass →'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* MODE 3: MEMBER FORGOT PASSWORD */}
+              {memberMode === 'forgot' && (
+                <form onSubmit={handleMemberForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ textAlign: 'center', marginBottom: '4px' }}>
+                    <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 700 }}>
+                      {isHindi ? 'सदस्य पासवर्ड रीसेट' : isHinglish ? 'Reset Member Password' : 'Reset Member Password'}
+                    </h3>
+                    <p className="muted small" style={{ margin: 0 }}>
+                      {isHindi
+                        ? 'पासवर्ड रीसेट लिंक प्राप्त करने के लिए अपने जिम में पंजीकृत ईमेल दर्ज करें।'
+                        : isHinglish
+                        ? 'Password reset link paane ke liye apne gym me registered email enter karein.'
+                        : 'Enter your registered email to receive a password reset link.'}
+                    </p>
+                  </div>
+
+                  <label style={{ marginTop: '2px' }}>
+                    <span style={{ fontWeight: 600 }}>Registered Email Address *</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: '12px',
+                          color: 'var(--primary, #FF6200)',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="4" width="20" height="16" rx="2" />
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                        </svg>
+                      </span>
+                      <input
+                        required
+                        type="email"
+                        autoFocus
+                        placeholder="member@gmail.com"
+                        value={memberEmail}
+                        onChange={(e) => {
+                          setMemberEmail(e.target.value)
+                          setError('')
+                          setInfo('')
+                        }}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck="false"
+                        style={{
+                          paddingLeft: '40px',
+                          fontSize: '15px',
+                          fontWeight: 600,
+                        }}
+                      />
+                    </div>
+                  </label>
+
+                  {error && <div className="alert error">{error}</div>}
+                  {info && <div className="alert info">{info}</div>}
+
+                  <button
+                    type="submit"
+                    className="btn primary full"
+                    disabled={loading || !memberEmail}
+                    style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                  >
+                    {loading
+                      ? (isHindi ? 'भेजा जा रहा है…' : 'Sending…')
+                      : (isHindi ? 'पासवर्ड रीसेट लिंक भेजें →' : isHinglish ? 'Send Password Reset Link →' : 'Send Password Reset Link →')}
+                  </button>
+
+                  <div style={{ textAlign: 'center', marginTop: '4px' }}>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setError('')
+                        setInfo('')
+                        setMemberMode('login')
+                      }}
+                      style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}
+                    >
+                      ← {isHindi ? 'सदस्य लॉगिन पर वापस जाएं' : isHinglish ? 'Back to Member Login' : 'Back to Member Login'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* MODE 4: MEMBER EMAIL OTP (OPTIONAL CONVENIENCE) */}
+              {memberMode === 'otp' && (
+                !memberOtpStep ? (
+                  /* Step 1: Request Email OTP */
+                  <form onSubmit={handleSendMemberEmailOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ textAlign: 'center', marginBottom: '4px' }}>
+                      <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 700 }}>
+                        {isHindi ? 'ईमेल OTP लॉगिन' : isHinglish ? 'Login via Email OTP' : 'Login via Email OTP'}
+                      </h3>
+                      <p className="muted small" style={{ margin: 0 }}>
+                        {isHindi
+                          ? 'लॉगिन के लिए अपने जिम में पंजीकृत ईमेल पर 6-अंकों का OTP प्राप्त करें।'
+                          : isHinglish
+                          ? 'Login ke liye registered email par 6-digit OTP code bhej diya jayega.'
+                          : 'A 6-digit verification code will be sent to your registered gym email.'}
+                      </p>
+                    </div>
+
+                    <label style={{ marginTop: '2px' }}>
+                      <span style={{ fontWeight: 600 }}>Registered Email Address *</span>
+                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: '4px' }}>
+                        <span
+                          style={{
+                            position: 'absolute',
+                            left: '12px',
+                            color: 'var(--primary, #FF6200)',
+                            display: 'flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="4" width="20" height="16" rx="2" />
+                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                          </svg>
+                        </span>
+                        <input
+                          required
+                          type="email"
+                          autoFocus
+                          placeholder="member@gmail.com"
+                          value={memberEmail}
+                          onChange={(e) => {
+                            setMemberEmail(e.target.value)
+                            setError('')
+                            setInfo('')
+                          }}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck="false"
+                          style={{
+                            paddingLeft: '40px',
+                            fontSize: '15px',
+                            fontWeight: 600,
+                          }}
+                        />
+                      </div>
+                    </label>
+
+                    {error && <div className="alert error">{error}</div>}
+                    {info && <div className="alert info">{info}</div>}
+
+                    <button
+                      type="submit"
+                      className="btn primary full"
+                      disabled={loading || !memberEmail || !memberEmail.includes('@')}
+                      style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                    >
+                      {loading
+                        ? (isHindi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…')
+                        : (isHindi ? 'ईमेल OTP प्राप्त करें →' : isHinglish ? 'Send Email OTP →' : 'Send Verification OTP →')}
+                    </button>
+
+                    <div style={{ textAlign: 'center', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setError('')
+                          setInfo('')
+                          setMemberMode('login')
+                        }}
+                        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}
+                      >
+                        ← {isHindi ? 'पासवर्ड से लॉगिन करें' : isHinglish ? 'Back to Password Login' : 'Back to Password Login'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  /* Step 2: Enter 6-digit OTP received via Email */
+                  <form onSubmit={handleVerifyMemberEmailOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text)' }}>
+                        OTP sent to <b className="font-mono">{normalizeMemberEmail(memberEmail)}</b>
+                      </span>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setMemberOtpStep(false)
+                          setMemberOtpCode('')
+                          setError('')
+                          setInfo('')
+                        }}
+                        style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}
+                      >
+                        Change Email
+                      </button>
+                    </div>
+
+                    <label>
+                      <span style={{ fontWeight: 600 }}>Enter 6-Digit Email OTP *</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={6}
+                        autoFocus
+                        placeholder="• • • • • •"
+                        value={memberOtpCode}
+                        onChange={(e) => setMemberOtpCode(e.target.value.replace(/\D/g, ''))}
+                        style={{
+                          textAlign: 'center',
+                          fontSize: '22px',
+                          letterSpacing: '8px',
+                          fontWeight: 800,
+                          padding: '10px',
+                          marginTop: '4px',
+                          fontFamily: 'monospace, system-ui',
+                        }}
+                      />
+                    </label>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={handleResendMemberEmailOtp}
+                        disabled={memberOtpTimer > 0 || loading}
+                        style={{
+                          color: memberOtpTimer > 0 ? 'var(--text-secondary)' : 'var(--primary)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {memberOtpTimer > 0 ? `Resend OTP (${memberOtpTimer}s)` : 'Resend Email OTP'}
+                      </button>
+
+                      <span className="muted small" style={{ fontSize: '11px' }}>
+                        Valid for 5 mins
+                      </span>
+                    </div>
+
+                    {error && <div className="alert error">{error}</div>}
+                    {info && <div className="alert info">{info}</div>}
+
+                    <button
+                      type="submit"
+                      className="btn primary full"
+                      disabled={loading || memberOtpCode.length < 6}
+                      style={{ padding: '11px', marginTop: '4px', fontWeight: 700 }}
+                    >
+                      {loading ? 'Verifying OTP…' : 'Verify OTP & Open Dashboard →'}
+                    </button>
+
+                    <div style={{ textAlign: 'center', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setError('')
+                          setInfo('')
+                          setMemberMode('login')
+                          setMemberOtpStep(false)
+                        }}
+                        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}
+                      >
+                        ← {isHindi ? 'पासवर्ड से लॉगिन करें' : isHinglish ? 'Back to Password Login' : 'Back to Password Login'}
+                      </button>
+                    </div>
+                  </form>
+                )
               )}
 
               {/* Multiple Gym Memberships Picker (if member is enrolled in multiple gyms under this email) */}

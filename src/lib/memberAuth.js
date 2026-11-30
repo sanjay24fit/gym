@@ -444,3 +444,184 @@ export async function fetchMemberMembershipsByEmail(email) {
   }
 }
 
+/**
+ * Member Login with Email & Password.
+ * Pre-flight check guarantees that only emails registered by a gym owner in the members table can log in.
+ */
+export async function memberSignInWithPassword({ email, password }) {
+  const cleanEmail = normalizeMemberEmail(email)
+  if (!isValidEmailFormat(cleanEmail)) {
+    return {
+      success: false,
+      error: 'Please enter a valid email address (e.g. member@gmail.com).',
+    }
+  }
+  if (!password || typeof password !== 'string' || password.length === 0) {
+    return {
+      success: false,
+      error: 'Please enter your password.',
+    }
+  }
+
+  // 1. Strict pre-flight check in database: must be registered in an active gym's member list!
+  const eligibility = await checkMemberEmailEligible(cleanEmail)
+  if (!eligibility.eligible) {
+    return {
+      success: false,
+      notRegistered: true,
+      error: eligibility.error || 'This email is not registered with any Gym. Please contact your gym owner to add you as a member.',
+    }
+  }
+
+  // 2. Sign in with Supabase Auth
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    })
+
+    if (error) {
+      let friendly = error.message
+      if (/invalid login credentials/i.test(error.message)) {
+        friendly = 'Incorrect email or password. If you have not created a password yet, please click "Member Signup" below.'
+      } else if (/email not confirmed/i.test(error.message)) {
+        friendly = 'Your email address is not verified yet. Please check your inbox or spam folder.'
+      }
+      return { success: false, error: friendly }
+    }
+
+    // 3. Link member user_id to auth.uid() in database
+    try {
+      await supabase.rpc('link_member_auth_user')
+    } catch {
+      // Non-critical
+    }
+
+    // 4. Fetch verified gym memberships for this email
+    const membershipsRes = await fetchMemberMembershipsByEmail(cleanEmail)
+    return {
+      success: true,
+      email: cleanEmail,
+      session: data?.session,
+      user: data?.user,
+      memberships: membershipsRes.memberships || [],
+    }
+  } catch (err) {
+    return { success: false, error: err.message || 'Member login service error.' }
+  }
+}
+
+/**
+ * Member Signup with Email & Password.
+ * Pre-flight check guarantees that only emails registered by a gym owner in the members table can sign up.
+ */
+export async function memberSignUpWithPassword({ email, password }) {
+  const cleanEmail = normalizeMemberEmail(email)
+  if (!isValidEmailFormat(cleanEmail)) {
+    return {
+      success: false,
+      error: 'Please enter a valid email address (e.g. member@gmail.com).',
+    }
+  }
+  if (!password || password.length < 6) {
+    return {
+      success: false,
+      error: 'Password must be at least 6 characters long.',
+    }
+  }
+
+  // 1. Strict pre-flight check in database: must be registered in an active gym's member list!
+  const eligibility = await checkMemberEmailEligible(cleanEmail)
+  if (!eligibility.eligible) {
+    return {
+      success: false,
+      notRegistered: true,
+      error: eligibility.error || 'This email is not registered by any gym owner. Only members added by a gym owner can sign up. Please contact your gym owner to add your email first.',
+    }
+  }
+
+  // 2. Register member account via Supabase Auth
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: { role: 'member' },
+      },
+    })
+
+    if (error) {
+      let friendly = error.message
+      if (/already registered/i.test(error.message)) {
+        friendly = 'An account with this email already exists. Please login with your password or click "Forgot Password".'
+      } else if (/password should be at least/i.test(error.message)) {
+        friendly = 'Password must be at least 6 characters long.'
+      }
+      return { success: false, error: friendly }
+    }
+
+    // 3. Link member user_id if session is immediately returned
+    if (data?.session) {
+      try {
+        await supabase.rpc('link_member_auth_user')
+      } catch {
+        // Non-critical
+      }
+    }
+
+    // 4. Fetch memberships
+    const membershipsRes = await fetchMemberMembershipsByEmail(cleanEmail)
+
+    return {
+      success: true,
+      email: cleanEmail,
+      session: data?.session,
+      user: data?.user,
+      memberships: membershipsRes.memberships || [],
+    }
+  } catch (err) {
+    return { success: false, error: err.message || 'Member signup service error.' }
+  }
+}
+
+/**
+ * Member Forgot Password: Sends password reset link.
+ * Pre-flight check verifies that the email belongs to an enrolled member before sending.
+ */
+export async function memberResetPassword(email) {
+  const cleanEmail = normalizeMemberEmail(email)
+  if (!isValidEmailFormat(cleanEmail)) {
+    return {
+      success: false,
+      error: 'Please enter a valid email address (e.g. member@gmail.com).',
+    }
+  }
+
+  // 1. Strict pre-flight check in database
+  const eligibility = await checkMemberEmailEligible(cleanEmail)
+  if (!eligibility.eligible) {
+    return {
+      success: false,
+      notRegistered: true,
+      error: eligibility.error || 'This email address is not registered with any Gym. Please contact your gym owner.',
+    }
+  }
+
+  // 2. Dispatch password recovery link via Supabase Auth
+  try {
+    const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: redirectUrl,
+    })
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    return { success: true, email: cleanEmail }
+  } catch (err) {
+    return { success: false, error: err.message || 'Password reset request failed.' }
+  }
+}
+
+

@@ -249,4 +249,113 @@ console.log('7. Testing backward compatibility for existing members without emai
   console.log('  ✓ Backward compatibility for existing records verified')
 }
 
-console.log('\nALL 7 MEMBER EMAIL OTP AUTHENTICATION TEST SUITES PASSED! 🎉')
+// 8. TEST: Member Password Login, Signup & Forgot Password Pre-Flight Enforcement
+console.log('8. Testing member password login, signup, and forgot password pre-flight enforcement...')
+{
+  const registeredGymMembers = [
+    { email: 'member1@gmail.com', gym_id: 'g-udaipur', name: 'Member One' },
+    { email: 'member2@yahoo.com', gym_id: 'g-jaipur', name: 'Member Two' },
+  ]
+
+  function simulateMemberLoginCheck({ email, password }) {
+    const clean = normalizeMemberEmail(email)
+    if (!isValidEmailFormat(clean)) {
+      return { success: false, error: 'Please enter a valid email address.' }
+    }
+    if (!password) {
+      return { success: false, error: 'Please enter your password.' }
+    }
+    const isEnrolled = registeredGymMembers.some((m) => m.email === clean)
+    if (!isEnrolled) {
+      return {
+        success: false,
+        notRegistered: true,
+        error: 'This email is not registered with any Gym. Only members registered by a gym owner can login.',
+      }
+    }
+    return { success: true, email: clean }
+  }
+
+  function simulateMemberSignupCheck({ email, password, confirmPassword }) {
+    const clean = normalizeMemberEmail(email)
+    if (!isValidEmailFormat(clean)) {
+      return { success: false, error: 'Please enter a valid email address.' }
+    }
+    if (!password || password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters long.' }
+    }
+    if (password !== confirmPassword) {
+      return { success: false, error: 'Passwords do not match.' }
+    }
+    const isEnrolled = registeredGymMembers.some((m) => m.email === clean)
+    if (!isEnrolled) {
+      return {
+        success: false,
+        notRegistered: true,
+        error: 'This email is not registered by any gym owner. Only members added by a gym owner can sign up.',
+      }
+    }
+    return { success: true, email: clean }
+  }
+
+  function simulateMemberForgotCheck(email) {
+    const clean = normalizeMemberEmail(email)
+    if (!isValidEmailFormat(clean)) {
+      return { success: false, error: 'Please enter a valid email address.' }
+    }
+    const isEnrolled = registeredGymMembers.some((m) => m.email === clean)
+    if (!isEnrolled) {
+      return {
+        success: false,
+        notRegistered: true,
+        error: 'This email is not registered with any Gym.',
+      }
+    }
+    return { success: true, email: clean }
+  }
+
+  // Case A: Unregistered email trying to login
+  const unregLogin = simulateMemberLoginCheck({ email: 'stranger@gmail.com', password: 'secretpassword' })
+  assert.equal(unregLogin.success, false)
+  assert.equal(unregLogin.notRegistered, true)
+  assert.match(unregLogin.error, /not registered with any Gym/)
+
+  // Case B: Registered email logging in
+  const regLogin = simulateMemberLoginCheck({ email: 'Member1@Gmail.com ', password: 'secretpassword' })
+  assert.equal(regLogin.success, true)
+  assert.equal(regLogin.email, 'member1@gmail.com')
+
+  // Case C: Unregistered email trying to signup
+  const unregSignup = simulateMemberSignupCheck({ email: 'fake@hacker.com', password: 'password123', confirmPassword: 'password123' })
+  assert.equal(unregSignup.success, false)
+  assert.equal(unregSignup.notRegistered, true)
+  assert.match(unregSignup.error, /Only members added by a gym owner can sign up/)
+
+  // Case D: Registered email signup with short password
+  const shortPassSignup = simulateMemberSignupCheck({ email: 'member2@yahoo.com', password: '123', confirmPassword: '123' })
+  assert.equal(shortPassSignup.success, false)
+  assert.match(shortPassSignup.error, /at least 6 characters/)
+
+  // Case E: Registered email signup with mismatched passwords
+  const mismatchSignup = simulateMemberSignupCheck({ email: 'member2@yahoo.com', password: 'password123', confirmPassword: 'password456' })
+  assert.equal(mismatchSignup.success, false)
+  assert.match(mismatchSignup.error, /do not match/)
+
+  // Case F: Valid registered email signup
+  const okSignup = simulateMemberSignupCheck({ email: 'Member2@Yahoo.com', password: 'validpassword123', confirmPassword: 'validpassword123' })
+  assert.equal(okSignup.success, true)
+  assert.equal(okSignup.email, 'member2@yahoo.com')
+
+  // Case G: Forgot password on unregistered email
+  const unregForgot = simulateMemberForgotCheck('unknown@gmail.com')
+  assert.equal(unregForgot.success, false)
+  assert.equal(unregForgot.notRegistered, true)
+
+  // Case H: Forgot password on registered email
+  const regForgot = simulateMemberForgotCheck('member1@gmail.com')
+  assert.equal(regForgot.success, true)
+
+  console.log('  ✓ Member password login, signup & forgot password pre-flight checks verified')
+}
+
+console.log('\nALL 8 MEMBER EMAIL & PASSWORD AUTHENTICATION TEST SUITES PASSED! 🎉')
