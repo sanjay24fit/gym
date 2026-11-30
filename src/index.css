@@ -3874,8 +3874,8 @@ body {
 
 .gym-hero-body-grid {
   display: grid;
-  grid-template-columns: 1.1fr 1.3fr 160px;
-  gap: 20px;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 24px;
   align-items: center;
 }
 

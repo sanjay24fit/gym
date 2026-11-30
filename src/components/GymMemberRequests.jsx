@@ -311,20 +311,6 @@ export default function GymMemberRequests({
               </button>
             </div>
           </div>
-
-          {/* Right Column: QR Code Box */}
-          <div className="gym-qr-card">
-            <div className="gym-qr-frame">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(inviteUrl)}`}
-                alt="Gym Connection QR Code"
-                width={130}
-                height={130}
-                style={{ display: 'block', borderRadius: '8px' }}
-              />
-            </div>
-            <span className="gym-qr-caption">Scan QR Code to Connect</span>
-          </div>
         </div>
       </div>
 
