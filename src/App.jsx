@@ -503,6 +503,8 @@ export default function App() {
       setTab('profile')
     } else if (action === 'download') {
       handleDownloadApp()
+    } else if (action === 'attendance') {
+      setTab('home')
     } else if (action === 'pay' && data) {
       setPaymentDialogMember(data)
     }

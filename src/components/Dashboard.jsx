@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import ExpiryWhatsAppModal from './ExpiryWhatsAppModal'
 import CityLeaderboardModal from './CityLeaderboardModal'
 import MemberSearchClipboard from './MemberSearchClipboard'
 import GymAttendanceQRModal from './GymAttendanceQRModal'
+import TodayAttendanceModal from './TodayAttendanceModal'
 import PendingPaymentsModal from './PendingPaymentsModal'
 import DietPlanModal from './DietPlanModal'
 import { WhatsAppIcon } from './WhatsAppSupport'
@@ -50,6 +51,7 @@ export default function Dashboard({
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false)
   const [showSearchModal, setShowSearchModal] = useState(false)
   const [showAttendanceQRModal, setShowAttendanceQRModal] = useState(false)
+  const [showTodayAttendanceModal, setShowTodayAttendanceModal] = useState(false)
   const [showPendingPaymentsModal, setShowPendingPaymentsModal] = useState(false)
   const [showDietModal, setShowDietModal] = useState(false)
   const [attendanceStats, setAttendanceStats] = useState({
@@ -58,39 +60,45 @@ export default function Dashboard({
     working_out_count: 0,
     absent_count: 0,
     total_members: members.length,
+    checkins: [],
   })
 
   // Fetch or calculate today's real-time attendance stats
-  useEffect(() => {
-    let cancelled = false
-    async function loadAttendance() {
-      if (gym?.id) {
-        try {
-          const { data, error } = await supabase.rpc('get_today_gym_attendance', { p_gym_id: gym.id })
-          if (!cancelled && !error && data && data.success) {
-            setAttendanceStats(data)
-            return
-          }
-        } catch (e) {}
-      }
-      if (!cancelled) {
-        const tot = members.length
-        const simPresent = Math.round(tot * 0.5)
-        const simWorking = Math.round(simPresent * 0.35)
-        setAttendanceStats({
-          attendance_pct: tot > 0 ? Math.round((simPresent / tot) * 100) : 0,
-          present_count: simPresent,
-          working_out_count: simWorking,
-          absent_count: Math.max(0, tot - simPresent),
-          total_members: tot,
-        })
+  const loadAttendance = useCallback(async () => {
+    if (gym?.id) {
+      try {
+        const { data, error } = await supabase.rpc('get_today_gym_attendance', { p_gym_id: gym.id })
+        if (!error && data && data.success) {
+          setAttendanceStats({
+            attendance_pct: Number(data.attendance_pct ?? data.attendance_rate ?? 0),
+            present_count: Number(data.present_today ?? data.present_count ?? 0),
+            working_out_count: Number(data.working_out ?? data.working_out_count ?? 0),
+            absent_count: Number(data.absent_today ?? data.absent_count ?? 0),
+            total_members: Number(data.total_members ?? members.length),
+            checkins: Array.isArray(data.checkins) ? data.checkins : [],
+          })
+          return
+        }
+      } catch (e) {
+        console.warn('loadAttendance RPC error:', e)
       }
     }
-    loadAttendance()
-    return () => {
-      cancelled = true
-    }
+    const tot = members.length
+    const simPresent = Math.round(tot * 0.5)
+    const simWorking = Math.round(simPresent * 0.35)
+    setAttendanceStats({
+      attendance_pct: tot > 0 ? Math.round((simPresent / tot) * 100) : 0,
+      present_count: simPresent,
+      working_out_count: simWorking,
+      absent_count: Math.max(0, tot - simPresent),
+      total_members: tot,
+      checkins: [],
+    })
   }, [gym?.id, members.length])
+
+  useEffect(() => {
+    loadAttendance()
+  }, [loadAttendance])
 
   const {
     active,
@@ -494,13 +502,14 @@ export default function Dashboard({
             <button
               type="button"
               className="btn sm"
-              onClick={() => (onAction ? onAction('attendance') : onOpen('all'))}
+              onClick={() => setShowTodayAttendanceModal(true)}
               style={{
                 borderRadius: '10px',
                 background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 fontSize: '12px',
                 fontWeight: 700,
+                cursor: 'pointer',
               }}
             >
               View All
@@ -1175,6 +1184,22 @@ export default function Dashboard({
           gym={gym || { id: gym?.id, gym_name: gymName }}
           members={members}
           onClose={() => setShowDietModal(false)}
+        />
+      )}
+
+      {/* Today's Live Attendance Modal */}
+      {showTodayAttendanceModal && (
+        <TodayAttendanceModal
+          isOpen={true}
+          onClose={() => setShowTodayAttendanceModal(false)}
+          gym={gym || { id: gym?.id, gym_name: gymName }}
+          members={members}
+          attendanceStats={attendanceStats}
+          onRefresh={loadAttendance}
+          onOpenQRPoster={() => {
+            setShowTodayAttendanceModal(false)
+            setShowAttendanceQRModal(true)
+          }}
         />
       )}
     </div>
