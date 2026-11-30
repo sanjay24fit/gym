@@ -28,7 +28,6 @@ const PaymentForm = lazy(() => import('./components/PaymentForm'))
 const DownloadAppModal = lazy(() => import('./components/DownloadAppModal'))
 const ResetPassword = lazy(() => import('./components/ResetPassword'))
 const MemberPortal = lazy(() => import('./components/MemberPortal'))
-const GymMemberRequests = lazy(() => import('./components/GymMemberRequests'))
 const MemberPendingApproval = lazy(() => import('./components/MemberPendingApproval'))
 const MemberRejected = lazy(() => import('./components/MemberRejected'))
 const CityRankings = lazy(() => import('./components/CityRankings'))
@@ -130,7 +129,6 @@ export default function App() {
   const [memberSession, setMemberSession] = useState(() => getStoredMemberSession())
   const [memberPreview, setMemberPreview] = useState(null)
   const [authMemberData, setAuthMemberData] = useState(null)
-  const [pendingRequestsCount, setPendingRequestsCount] = useState(0)
   const [urlPhone] = useState(() => {
     if (typeof window === 'undefined') return ''
     return new URLSearchParams(window.location.search).get('phone') || ''
@@ -379,27 +377,6 @@ export default function App() {
     (typeof window !== 'undefined'
       ? localStorage.getItem(`gym_owner_photo_${gym?.id}`) || localStorage.getItem('gym_owner_photo_current')
       : null)
-
-  // Pending member requests count
-  useEffect(() => {
-    if (!gym?.id) {
-      setPendingRequestsCount(0)
-      return
-    }
-    supabase
-      .from('gym_member_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('gym_id', gym.id)
-      .eq('status', 'pending')
-      .then(({ count, error }) => {
-        if (!error && typeof count === 'number') {
-          setPendingRequestsCount(count)
-        } else {
-          setPendingRequestsCount(0)
-        }
-      })
-      .catch(() => setPendingRequestsCount(0))
-  }, [gym?.id])
 
   const loadMembers = useCallback(async () => {
     const PAGE = 1000
@@ -781,19 +758,6 @@ export default function App() {
           ),
         },
         {
-          key: 'requests',
-          label: 'Requests',
-          badge: pendingRequestsCount > 0 ? `${pendingRequestsCount} pending` : null,
-          icon: (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <line x1="19" y1="8" x2="19" y2="14" />
-              <line x1="22" y1="11" x2="16" y2="11" />
-            </svg>
-          ),
-        },
-        {
           key: 'gym',
           label: 'Gym',
           icon: (
@@ -939,18 +903,6 @@ export default function App() {
             <CityRankings
               gym={gym}
               onRefreshGym={refresh}
-            />
-          </Suspense>
-        )}
-
-        {tab === 'requests' && canAccessGym && (
-          <Suspense fallback={<TabFallback />}>
-            <GymMemberRequests
-              gym={gym}
-              existingMembers={members}
-              reloadGym={refresh}
-              reloadMembers={loadMembers}
-              onPendingCountChange={setPendingRequestsCount}
             />
           </Suspense>
         )}
